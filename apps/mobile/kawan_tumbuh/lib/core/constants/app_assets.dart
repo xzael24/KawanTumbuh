@@ -53,4 +53,8 @@ class AppAssets {
   // — Treatment: Disgrafia —
   static const String sesi1Disgrafia           = 'assets/images/sesi_1_disgrafia.png';
   static const String sesi2Disgrafia           = 'assets/images/sesi_2_disgrafia.png';
+
+  // — Treatment selesai (layar apresiasi) —
+  static const String trophyIcon               = 'assets/images/trophy_icon.png';
+  static const String kidReadingComplete       = 'assets/images/kid_reading_complete.png';
 }

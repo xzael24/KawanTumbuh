@@ -804,7 +804,13 @@ class _SesiCard extends StatelessWidget {
     final isSelesai = sesi.status == _SesiStatus.selesai;
 
     return InkWell(
-      onTap: isLocked ? null : () {},
+      onTap: isLocked
+          ? null
+          : () {
+              // Sesi 1 Disleksia → buka halaman materi Huruf dan Bunyi
+              Navigator.pushNamed(
+                  context, '/treatment-huruf-bunyi-materi');
+            },
       borderRadius: BorderRadius.circular(r.r(14)),
       splashColor: const Color(0xFFFFF3DC),
       highlightColor: Colors.transparent,
