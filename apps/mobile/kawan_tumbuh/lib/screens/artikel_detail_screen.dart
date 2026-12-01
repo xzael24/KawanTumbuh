@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/constants/app_colors.dart';
 import '../core/utils/responsive.dart';
 import '../models/artikel_model.dart';
@@ -9,23 +10,39 @@ class ArtikelDetailScreen extends StatelessWidget {
 
   final ArtikelModel artikel;
 
+  Future<void> _bukaWikipedia(BuildContext context) async {
+    final uri = Uri.parse(artikel.pageUrl);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tidak dapat membuka browser.'),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final r = Responsive.of(context);
+    final bool dariWikipedia = artikel.wikipediaResult != null;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F0E8),
       body: SafeArea(
         child: Column(
           children: [
-            // ── Top bar: Kembali + Badge kategori ──────────────────
+            // ── Top bar ────────────────────────────────────────────
             Padding(
               padding: EdgeInsets.symmetric(
                   horizontal: r.w(20), vertical: r.h(14)),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  // Tombol kembali
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
                     child: Row(
@@ -37,15 +54,13 @@ class ArtikelDetailScreen extends StatelessWidget {
                         Text(
                           'Kembali',
                           style: GoogleFonts.inter(
-                            fontSize: r.sp(14),
-                            fontWeight: FontWeight.w500,
-                            color: AppColors.textDark,
-                          ),
+                              fontSize: r.sp(14),
+                              fontWeight: FontWeight.w500,
+                              color: AppColors.textDark),
                         ),
                       ],
                     ),
                   ),
-                  // Badge kategori
                   Container(
                     padding: EdgeInsets.symmetric(
                         horizontal: r.w(14), vertical: r.h(6)),
@@ -56,22 +71,21 @@ class ArtikelDetailScreen extends StatelessWidget {
                     child: Text(
                       artikel.kategori.label,
                       style: GoogleFonts.inter(
-                        fontSize: r.sp(12),
-                        fontWeight: FontWeight.w600,
-                        color: Colors.white,
-                      ),
+                          fontSize: r.sp(12),
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white),
                     ),
                   ),
                 ],
               ),
             ),
 
-            // ── Konten scrollable ──────────────────────────────────
+            // ── Konten scrollable ───────────────────────────────────
             Expanded(
               child: SingleChildScrollView(
                 child: Column(
                   children: [
-                    // Ilustrasi artikel
+                    // Ilustrasi
                     Padding(
                       padding: EdgeInsets.symmetric(horizontal: r.w(20)),
                       child: Image.asset(
@@ -79,7 +93,7 @@ class ArtikelDetailScreen extends StatelessWidget {
                         width: double.infinity,
                         height: r.h(220),
                         fit: BoxFit.contain,
-                        errorBuilder: (ctx, err, stack) => Container(
+                        errorBuilder: (ctx, e, s) => Container(
                           height: r.h(220),
                           decoration: BoxDecoration(
                             color: const Color(0xFFE8E8F5),
@@ -93,7 +107,7 @@ class ArtikelDetailScreen extends StatelessWidget {
 
                     SizedBox(height: r.h(16)),
 
-                    // Card konten utama
+                    // Card konten
                     Container(
                       margin: EdgeInsets.symmetric(horizontal: r.w(16)),
                       padding: EdgeInsets.all(r.w(20)),
@@ -111,35 +125,59 @@ class ArtikelDetailScreen extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Judul
+                          // Judul dari Wikipedia (atau fallback)
                           Text(
                             artikel.judul,
                             style: GoogleFonts.inter(
-                              fontSize: r.sp(18),
-                              fontWeight: FontWeight.w700,
-                              color: AppColors.textDark,
-                              height: 1.35,
-                            ),
+                                fontSize: r.sp(18),
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textDark,
+                                height: 1.35),
                           ),
                           SizedBox(height: r.h(8)),
 
-                          // Tanggal
+                          // Tanggal + badge sumber
                           Row(
                             children: [
-                              Icon(
-                                Icons.calendar_today_outlined,
-                                size: r.sp(13),
-                                color: AppColors.textMuted,
-                              ),
+                              Icon(Icons.calendar_today_outlined,
+                                  size: r.sp(13), color: AppColors.textMuted),
                               SizedBox(width: r.w(6)),
                               Text(
                                 artikel.tanggalFormatted,
                                 style: GoogleFonts.inter(
-                                  fontSize: r.sp(12),
-                                  fontWeight: FontWeight.w400,
-                                  color: AppColors.textMuted,
-                                ),
+                                    fontSize: r.sp(12),
+                                    fontWeight: FontWeight.w400,
+                                    color: AppColors.textMuted),
                               ),
+                              if (dariWikipedia) ...[
+                                SizedBox(width: r.w(10)),
+                                Container(
+                                  padding: EdgeInsets.symmetric(
+                                      horizontal: r.w(8), vertical: r.h(3)),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF3366CC)
+                                        .withValues(alpha: 0.1),
+                                    borderRadius:
+                                        BorderRadius.circular(r.r(10)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.language,
+                                          size: 11,
+                                          color: Color(0xFF3366CC)),
+                                      SizedBox(width: r.w(3)),
+                                      Text(
+                                        'Wikipedia',
+                                        style: GoogleFonts.inter(
+                                            fontSize: r.sp(10),
+                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF3366CC)),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
 
@@ -147,70 +185,16 @@ class ArtikelDetailScreen extends StatelessWidget {
                           Divider(color: AppColors.border, height: 1),
                           SizedBox(height: r.h(16)),
 
-                          // Paragraf intro
+                          // Ringkasan Wikipedia atau fallback
                           Text(
-                            artikel.intro,
+                            artikel.ringkasan,
                             textAlign: TextAlign.justify,
                             style: GoogleFonts.inter(
-                              fontSize: r.sp(13),
-                              fontWeight: FontWeight.w400,
-                              color: AppColors.textDark,
-                              height: 1.6,
-                            ),
+                                fontSize: r.sp(13),
+                                fontWeight: FontWeight.w400,
+                                color: AppColors.textDark,
+                                height: 1.7),
                           ),
-
-                          SizedBox(height: r.h(16)),
-
-                          // Poin-poin bernomor
-                          ...List.generate(artikel.poinPoin.length, (i) {
-                            return Padding(
-                              padding:
-                                  EdgeInsets.only(bottom: r.h(12)),
-                              child: Row(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  // Nomor bulat oranye
-                                  Container(
-                                    width: r.r(28),
-                                    height: r.r(28),
-                                    decoration: const BoxDecoration(
-                                      color: Color(0xFFF28B6E),
-                                      shape: BoxShape.circle,
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: Text(
-                                      '${i + 1}',
-                                      style: GoogleFonts.inter(
-                                        fontSize: r.sp(12),
-                                        fontWeight: FontWeight.w700,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                  ),
-                                  SizedBox(width: r.w(12)),
-                                  // Teks poin
-                                  Expanded(
-                                    child: Padding(
-                                      padding: EdgeInsets.only(
-                                          top: r.h(4)),
-                                      child: Text(
-                                        artikel.poinPoin[i],
-                                        style: GoogleFonts.inter(
-                                          fontSize: r.sp(13),
-                                          fontWeight: FontWeight.w500,
-                                          color: AppColors.textDark,
-                                          height: 1.4,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          }),
-
-                          SizedBox(height: r.h(4)),
                         ],
                       ),
                     ),
@@ -221,7 +205,7 @@ class ArtikelDetailScreen extends StatelessWidget {
               ),
             ),
 
-            // ── Tombol Selengkapnya (sticky bawah) ─────────────────
+            // ── Tombol Selengkapnya — SELALU bisa ditekan ──────────
             Padding(
               padding: EdgeInsets.fromLTRB(
                   r.w(20), r.h(8), r.w(20), r.h(20)),
@@ -229,9 +213,8 @@ class ArtikelDetailScreen extends StatelessWidget {
                 width: double.infinity,
                 height: r.h(52),
                 child: ElevatedButton(
-                  onPressed: () {
-                    _showFullArtikel(context, r);
-                  },
+                  // Tombol selalu aktif — pageUrl selalu ada (fallback ke URL statis)
+                  onPressed: () => _bukaWikipedia(context),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFFF28B6E),
                     elevation: 0,
@@ -239,87 +222,25 @@ class ArtikelDetailScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(r.r(32)),
                     ),
                   ),
-                  child: Text(
-                    'Selengkapnya',
-                    style: GoogleFonts.inter(
-                      fontSize: r.sp(15),
-                      fontWeight: FontWeight.w600,
-                      color: Colors.white,
-                    ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Selengkapnya',
+                        style: GoogleFonts.inter(
+                            fontSize: r.sp(15),
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white),
+                      ),
+                      SizedBox(width: r.w(8)),
+                      const Icon(Icons.open_in_new,
+                          size: 17, color: Colors.white),
+                    ],
                   ),
                 ),
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  // ── Modal / sheet isi lengkap ─────────────────────────────────────
-  void _showFullArtikel(BuildContext context, Responsive r) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => DraggableScrollableSheet(
-        initialChildSize: 0.85,
-        maxChildSize: 0.95,
-        minChildSize: 0.5,
-        builder: (_, scrollCtrl) => Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius:
-                BorderRadius.vertical(top: Radius.circular(r.r(24))),
-          ),
-          child: Column(
-            children: [
-              // Handle bar
-              Padding(
-                padding: EdgeInsets.only(top: r.h(12), bottom: r.h(8)),
-                child: Container(
-                  width: r.w(40),
-                  height: r.h(4),
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: SingleChildScrollView(
-                  controller: scrollCtrl,
-                  padding: EdgeInsets.symmetric(
-                      horizontal: r.w(20), vertical: r.h(8)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        artikel.judul,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(18),
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textDark,
-                          height: 1.35,
-                        ),
-                      ),
-                      SizedBox(height: r.h(16)),
-                      Text(
-                        artikel.isi,
-                        style: GoogleFonts.inter(
-                          fontSize: r.sp(14),
-                          fontWeight: FontWeight.w400,
-                          color: AppColors.textDark,
-                          height: 1.8,
-                        ),
-                      ),
-                      SizedBox(height: r.h(40)),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );

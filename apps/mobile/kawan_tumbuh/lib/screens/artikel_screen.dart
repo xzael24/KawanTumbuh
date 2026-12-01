@@ -7,6 +7,7 @@ import '../widgets/chatbot_overlay.dart';
 import '../core/utils/responsive.dart';
 import '../models/artikel_model.dart';
 import '../helpers/artikel_data.dart';
+import '../core/services/wikipedia_service.dart';
 import 'artikel_detail_screen.dart';
 
 class ArtikelScreen extends StatefulWidget {
@@ -18,12 +19,54 @@ class ArtikelScreen extends StatefulWidget {
 
 class _ArtikelScreenState extends State<ArtikelScreen> {
   ArtikelKategori _selectedKategori = ArtikelKategori.semua;
+  late List<ArtikelModel> _artikel;
+  bool _isFetching = true;
 
-  List<ArtikelModel> get _filteredArtikel {
-    if (_selectedKategori == ArtikelKategori.semua) return dummyArtikel;
-    return dummyArtikel
-        .where((a) => a.kategori == _selectedKategori)
+  @override
+  void initState() {
+    super.initState();
+    // Deep copy: setiap item adalah objek baru agar setState bisa mendeteksi perubahan
+    _artikel = dummyArtikel
+        .map((a) => ArtikelModel(
+              id: a.id,
+              kategori: a.kategori,
+              tanggal: a.tanggal,
+              imagePath: a.imagePath,
+              detailImagePath: a.detailImagePath,
+              judulFallback: a.judulFallback,
+              ringkasanFallback: a.ringkasanFallback,
+              wikipediaPageTitle: a.wikipediaPageTitle,
+            ))
         .toList();
+    _fetchWikipediaData();
+  }
+
+  Future<void> _fetchWikipediaData() async {
+    // Ambil semua Wikipedia page title dari daftar artikel
+    final titles = _artikel.map((a) => a.wikipediaPageTitle).toList();
+
+    // Fetch semua sekaligus (paralel), gagal = null
+    final results = await WikipediaService.fetchMultiple(titles);
+
+    if (!mounted) return;
+
+    final updated = <ArtikelModel>[];
+    for (var i = 0; i < _artikel.length; i++) {
+      final wiki = results[i];
+      updated.add(wiki != null
+          ? _artikel[i].copyWithWikipedia(wiki)
+          : _artikel[i]);
+    }
+
+    setState(() {
+      _artikel = updated;
+      _isFetching = false;
+    });
+  }
+
+  List<ArtikelModel> get _filtered {
+    if (_selectedKategori == ArtikelKategori.semua) return _artikel;
+    return _artikel.where((a) => a.kategori == _selectedKategori).toList();
   }
 
   @override
@@ -36,101 +79,76 @@ class _ArtikelScreenState extends State<ArtikelScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // — Header area —
             Padding(
               padding: EdgeInsets.symmetric(
-                horizontal: r.w(20),
-                vertical: r.h(12),
-              ),
+                  horizontal: r.w(20), vertical: r.h(12)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Tombol kembali
                   GestureDetector(
                     onTap: () => Navigator.pop(context),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(
-                          Icons.arrow_back,
-                          size: r.sp(20),
-                          color: AppColors.textDark,
-                        ),
+                        Icon(Icons.arrow_back,
+                            size: r.sp(20), color: AppColors.textDark),
                         SizedBox(width: r.w(6)),
                         Text(
                           'Kembali',
                           style: AppTextStyles.inter(
-                            r.sp(14),
-                            FontWeight.w500,
-                            AppColors.textDark,
-                          ),
+                              r.sp(14), FontWeight.w500, AppColors.textDark),
                         ),
                       ],
                     ),
                   ),
                   SizedBox(height: r.h(12)),
-                  // Judul halaman
                   Text(
                     'Artikel',
                     style: AppTextStyles.sora(
-                      r.sp(28),
-                      FontWeight.w700,
-                      AppColors.textDark,
-                    ),
+                        r.sp(28), FontWeight.w700, AppColors.textDark),
                   ),
                   SizedBox(height: r.h(16)),
-                  // Banner
                   _ArtikelBanner(r: r),
                   SizedBox(height: r.h(16)),
-                  // Filter kategori
                   _KategoriFilter(
                     selected: _selectedKategori,
-                    onChanged: (k) => setState(() => _selectedKategori = k),
+                    onChanged: (k) =>
+                        setState(() => _selectedKategori = k),
                     r: r,
                   ),
                 ],
               ),
             ),
-
-            // — Daftar artikel —
             Expanded(
-              child: _filteredArtikel.isEmpty
+              child: _filtered.isEmpty
                   ? Center(
                       child: Text(
                         'Belum ada artikel\ndi kategori ini.',
                         textAlign: TextAlign.center,
                         style: AppTextStyles.inter(
-                          r.sp(14),
-                          FontWeight.w400,
-                          AppColors.textMuted,
-                          height: 1.6,
-                        ),
+                            r.sp(14), FontWeight.w400, AppColors.textMuted,
+                            height: 1.6),
                       ),
                     )
                   : ListView.separated(
                       padding: EdgeInsets.fromLTRB(
-                        r.w(20),
-                        r.h(8),
-                        r.w(20),
-                        r.h(16),
-                      ),
-                      itemCount: _filteredArtikel.length,
-                      separatorBuilder: (context, index) =>
+                          r.w(20), r.h(8), r.w(20), r.h(16)),
+                      itemCount: _filtered.length,
+                      separatorBuilder: (_, i) =>
                           SizedBox(height: r.h(12)),
                       itemBuilder: (context, index) {
-                        final artikel = _filteredArtikel[index];
+                        final artikel = _filtered[index];
                         return _ArtikelCard(
                           artikel: artikel,
+                          isLoading: _isFetching,
                           r: r,
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    ArtikelDetailScreen(artikel: artikel),
-                              ),
-                            );
-                          },
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  ArtikelDetailScreen(artikel: artikel),
+                            ),
+                          ),
                         );
                       },
                     ),
@@ -138,7 +156,6 @@ class _ArtikelScreenState extends State<ArtikelScreen> {
           ],
         ),
       ),
-      // — Bottom navigation bar —
       bottomNavigationBar: _BottomNavBar(currentIndex: 2),
       floatingActionButton: const ChatbotButton(),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
@@ -162,7 +179,6 @@ class _ArtikelBanner extends StatelessWidget {
         width: double.infinity,
         child: Stack(
           children: [
-            // Background + gambar anak di kanan
             Positioned.fill(
               child: Image.asset(
                 AppAssets.artikelBanner,
@@ -170,7 +186,6 @@ class _ArtikelBanner extends StatelessWidget {
                 alignment: Alignment.centerRight,
               ),
             ),
-            // Overlay gradient agar teks terbaca
             Positioned.fill(
               child: DecoratedBox(
                 decoration: BoxDecoration(
@@ -186,7 +201,6 @@ class _ArtikelBanner extends StatelessWidget {
                 ),
               ),
             ),
-            // Teks di kiri
             Positioned(
               left: r.w(16),
               top: 0,
@@ -196,11 +210,8 @@ class _ArtikelBanner extends StatelessWidget {
                 child: Text(
                   'Tips & Informasi\nUntuk Tumbuh\nBersama Anak',
                   style: AppTextStyles.sora(
-                    r.sp(15),
-                    FontWeight.w700,
-                    AppColors.textDark,
-                    height: 1.4,
-                  ),
+                      r.sp(15), FontWeight.w700, AppColors.textDark,
+                      height: 1.4),
                 ),
               ),
             ),
@@ -227,25 +238,22 @@ class _KategoriFilter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final kategoriList = ArtikelKategori.values;
-
+    final list = ArtikelKategori.values;
     return SizedBox(
       height: r.h(36),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        itemCount: kategoriList.length,
-        separatorBuilder: (context, index) => SizedBox(width: r.w(8)),
+        itemCount: list.length,
+        separatorBuilder: (_, i) => SizedBox(width: r.w(8)),
         itemBuilder: (context, index) {
-          final k = kategoriList[index];
+          final k = list[index];
           final isSelected = k == selected;
           return GestureDetector(
             onTap: () => onChanged(k),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
               padding: EdgeInsets.symmetric(
-                horizontal: r.w(16),
-                vertical: r.h(8),
-              ),
+                  horizontal: r.w(16), vertical: r.h(8)),
               decoration: BoxDecoration(
                 color: isSelected
                     ? const Color(0xFF657ADF)
@@ -278,23 +286,24 @@ class _ArtikelCard extends StatelessWidget {
     required this.artikel,
     required this.r,
     required this.onTap,
+    required this.isLoading,
   });
 
   final ArtikelModel artikel;
   final Responsive r;
   final VoidCallback onTap;
+  final bool isLoading;
 
-  // Warna badge — teal solid semua kategori, teks putih (sesuai screenshot)
   Color get _badgeBg {
     switch (artikel.kategori) {
       case ArtikelKategori.disleksia:
-        return const Color(0xFF5F8F8A); // teal
+        return const Color(0xFF5F8F8A);
       case ArtikelKategori.disgrafia:
-        return const Color(0xFFE8A838); // kuning
+        return const Color(0xFFE8A838);
       case ArtikelKategori.diskalkulia:
-        return const Color(0xFFF57568); // merah-oranye
+        return const Color(0xFFF57568);
       case ArtikelKategori.polaAsuh:
-        return const Color(0xFFF88D96); // pink
+        return const Color(0xFFF88D96);
       case ArtikelKategori.semua:
         return AppColors.teal;
     }
@@ -318,7 +327,6 @@ class _ArtikelCard extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // — Thumbnail — rounded semua sisi + margin
             Padding(
               padding: EdgeInsets.all(r.w(10)),
               child: ClipRRect(
@@ -331,24 +339,16 @@ class _ArtikelCard extends StatelessWidget {
                 ),
               ),
             ),
-
-            // — Konten —
             Expanded(
               child: Padding(
                 padding: EdgeInsets.only(
-                  right: r.w(4),
-                  top: r.h(12),
-                  bottom: r.h(12),
-                ),
+                    right: r.w(4), top: r.h(12), bottom: r.h(12)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Badge kategori — solid color + teks putih
                     Container(
                       padding: EdgeInsets.symmetric(
-                        horizontal: r.w(10),
-                        vertical: r.h(4),
-                      ),
+                          horizontal: r.w(10), vertical: r.h(4)),
                       decoration: BoxDecoration(
                         color: _badgeBg,
                         borderRadius: BorderRadius.circular(r.r(20)),
@@ -356,42 +356,38 @@ class _ArtikelCard extends StatelessWidget {
                       child: Text(
                         artikel.kategori.label,
                         style: AppTextStyles.inter(
-                          r.sp(11),
-                          FontWeight.w600,
-                          Colors.white,
-                        ),
+                            r.sp(11), FontWeight.w600, Colors.white),
                       ),
                     ),
                     SizedBox(height: r.h(6)),
-                    // Judul
-                    Text(
-                      artikel.judul,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.inter(
-                        r.sp(14),
-                        FontWeight.w700,
-                        AppColors.textDark,
-                        height: 1.35,
-                      ),
-                    ),
+                    // Judul: shimmer saat loading, teks asli setelah selesai
+                    isLoading
+                        ? _ShimmerBox(
+                            width: r.w(160),
+                            height: r.h(14),
+                            radius: r.r(4),
+                          )
+                        : Text(
+                            artikel.judul,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTextStyles.inter(
+                              r.sp(14),
+                              FontWeight.w700,
+                              AppColors.textDark,
+                              height: 1.35,
+                            ),
+                          ),
                     SizedBox(height: r.h(8)),
-                    // Tanggal
                     Row(
                       children: [
-                        Icon(
-                          Icons.calendar_today_outlined,
-                          size: r.sp(12),
-                          color: AppColors.textMuted,
-                        ),
+                        Icon(Icons.calendar_today_outlined,
+                            size: r.sp(12), color: AppColors.textMuted),
                         SizedBox(width: r.w(4)),
                         Text(
                           artikel.tanggalFormatted,
                           style: AppTextStyles.inter(
-                            r.sp(11),
-                            FontWeight.w400,
-                            AppColors.textMuted,
-                          ),
+                              r.sp(11), FontWeight.w400, AppColors.textMuted),
                         ),
                       ],
                     ),
@@ -399,15 +395,10 @@ class _ArtikelCard extends StatelessWidget {
                 ),
               ),
             ),
-
-            // — Arrow icon —
             Padding(
               padding: EdgeInsets.only(right: r.w(12)),
-              child: Icon(
-                Icons.chevron_right,
-                size: r.sp(22),
-                color: AppColors.textMuted,
-              ),
+              child: Icon(Icons.chevron_right,
+                  size: r.sp(22), color: AppColors.textMuted),
             ),
           ],
         ),
@@ -417,7 +408,55 @@ class _ArtikelCard extends StatelessWidget {
 }
 
 // ─────────────────────────────────────────────
-// Bottom navigation bar — konsisten dgn home_screen
+// Shimmer placeholder
+// ─────────────────────────────────────────────
+class _ShimmerBox extends StatefulWidget {
+  const _ShimmerBox(
+      {required this.width, required this.height, required this.radius});
+  final double width, height, radius;
+
+  @override
+  State<_ShimmerBox> createState() => _ShimmerBoxState();
+}
+
+class _ShimmerBoxState extends State<_ShimmerBox>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ctrl;
+  late final Animation<double> _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 900))
+      ..repeat(reverse: true);
+    _anim = Tween<double>(begin: 0.3, end: 0.7).animate(_ctrl);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _anim,
+      builder: (_, child) => Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          color: Colors.grey.withValues(alpha: _anim.value),
+          borderRadius: BorderRadius.circular(widget.radius),
+        ),
+      ),
+    );
+  }
+}
+
+// ─────────────────────────────────────────────
+// Bottom navigation bar
 // ─────────────────────────────────────────────
 class _BottomNavBar extends StatelessWidget {
   const _BottomNavBar({required this.currentIndex});
@@ -438,7 +477,8 @@ class _BottomNavBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius:
+            const BorderRadius.vertical(top: Radius.circular(20)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.08),
@@ -459,13 +499,8 @@ class _BottomNavBar extends StatelessWidget {
               return GestureDetector(
                 onTap: () {
                   if (index == 0) {
-                    // Bersihkan stack agar tidak menumpuk Home ganda
-                    // saat menekan tombol back.
                     Navigator.pushNamedAndRemoveUntil(
-                      context,
-                      '/home',
-                      (route) => false,
-                    );
+                        context, '/home', (route) => false);
                   } else if (index == 1) {
                     Navigator.pushReplacementNamed(context, '/treatment');
                   } else if (index == 3) {
@@ -483,7 +518,7 @@ class _BottomNavBar extends StatelessWidget {
                         width: 24,
                         height: 24,
                         color: isActive ? _activeColor : _inactiveColor,
-                        errorBuilder: (ctx, err, stack) => Icon(
+                        errorBuilder: (ctx, e, s) => Icon(
                           _fallbackIcon(index),
                           size: 24,
                           color: isActive ? _activeColor : _inactiveColor,

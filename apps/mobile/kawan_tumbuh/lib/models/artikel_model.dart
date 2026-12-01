@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import '../core/services/wikipedia_service.dart';
 
-/// Kategori artikel yang tersedia.
 enum ArtikelKategori { semua, polaAsuh, disgrafia, disleksia, diskalkulia }
 
 extension ArtikelKategoriExt on ArtikelKategori {
@@ -20,50 +20,56 @@ extension ArtikelKategoriExt on ArtikelKategori {
   }
 }
 
-/// Model data satu artikel.
 class ArtikelModel {
-  const ArtikelModel({
+  ArtikelModel({
     required this.id,
-    required this.judul,
     required this.kategori,
     required this.tanggal,
     required this.imagePath,
     required this.detailImagePath,
-    required this.intro,
-    required this.poinPoin,
-    required this.isi,
+    required this.judulFallback,
+    required this.ringkasanFallback,
+    /// Judul halaman Wikipedia bahasa Indonesia yang akan di-fetch.
+    required this.wikipediaPageTitle,
+    this.wikipediaResult,
   });
 
   final String id;
-  final String judul;
   final ArtikelKategori kategori;
   final DateTime tanggal;
-
-  /// Gambar thumbnail di list
   final String imagePath;
-
-  /// Gambar ilustrasi besar di halaman detail
   final String detailImagePath;
 
-  /// Paragraf pembuka di halaman detail
-  final String intro;
+  /// Data fallback (dipakai saat offline / fetch gagal)
+  final String judulFallback;
+  final String ringkasanFallback;
 
-  /// Poin-poin bernomor di halaman detail
-  final List<String> poinPoin;
+  /// Judul halaman Wikipedia (misal: 'Disleksia', 'Gangguan_belajar')
+  final String wikipediaPageTitle;
 
-  /// Isi lengkap artikel (halaman selengkapnya)
-  final String isi;
+  /// Diisi setelah fetch berhasil; null = belum fetch / gagal
+  WikipediaResult? wikipediaResult;
 
-  /// Format tanggal ke "12 November 2026" tanpa intl locale
+  // ── Computed properties ────────────────────────────────────────
+
+  String get judul => wikipediaResult?.judul ?? judulFallback;
+
+  String get ringkasan => wikipediaResult?.ringkasan ?? ringkasanFallback;
+
+  /// URL Wikipedia untuk dibuka di browser. Selalu ada (fallback ke URL statis).
+  String get pageUrl =>
+      wikipediaResult?.pageUrl ??
+      'https://id.m.wikipedia.org/wiki/${Uri.encodeComponent(wikipediaPageTitle)}';
+
   String get tanggalFormatted {
     const bulan = [
-      '', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      '',
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
       'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
     ];
     return '${tanggal.day} ${bulan[tanggal.month]} ${tanggal.year}';
   }
 
-  /// Warna badge kategori
   Color get badgeColor {
     switch (kategori) {
       case ArtikelKategori.disleksia:
@@ -77,5 +83,19 @@ class ArtikelModel {
       case ArtikelKategori.semua:
         return const Color(0xFF5F8F8A);
     }
+  }
+
+  ArtikelModel copyWithWikipedia(WikipediaResult result) {
+    return ArtikelModel(
+      id: id,
+      kategori: kategori,
+      tanggal: tanggal,
+      imagePath: imagePath,
+      detailImagePath: detailImagePath,
+      judulFallback: judulFallback,
+      ringkasanFallback: ringkasanFallback,
+      wikipediaPageTitle: wikipediaPageTitle,
+      wikipediaResult: result,
+    );
   }
 }
