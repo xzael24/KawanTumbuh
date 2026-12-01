@@ -1,0 +1,51 @@
+{
+  "method": "rule: height_cov AND aspect_ratio_char_std below threshold",
+  "rule": {
+    "height_cov": 0.44,
+    "aspect_ratio_char_std": 1.9
+  },
+  "false_reject": 0,
+  "false_reject_total": 748,
+  "handwriting_images": 499,
+  "train_print_detect": 419,
+  "train_print_total": 420,
+  "heldout_print_detect": 159,
+  "heldout_print_total": 160,
+  "heldout_print_recall": 0.9938,
+  "heldout_print_missed": [
+    "print_test_tahoma.ttf_10"
+  ],
+  "separation_margin_train": -0.0449,
+  "closest_handwriting_ratio": 1.0008,
+  "farthest_train_print_ratio": 1.0457,
+  "train_fonts": [
+    "arial.ttf",
+    "arialbd.ttf",
+    "ariali.ttf",
+    "times.ttf",
+    "timesi.ttf",
+    "calibri.ttf",
+    "calibrib.ttf",
+    "calibrii.ttf",
+    "consola.ttf",
+    "consolab.ttf",
+    "georgia.ttf",
+    "georgiai.ttf",
+    "verdana.ttf",
+    "verdanai.ttf"
+  ],
+  "test_fonts": [
+    "cour.ttf",
+    "courbd.ttf",
+    "tahoma.ttf",
+    "tahomabd.ttf",
+    "segoeui.ttf",
+    "segoeuib.ttf",
+    "trebuc.ttf",
+    "trebucbd.ttf"
+  ],
+  "samples_per_font_train": 30,
+  "samples_per_font_test": 20,
+  "random_state": 42,
+  "note": "Gate diuji pada print sintetis (font sistem) yang diaugmentasi. Foto print nyata dengan noise ekstrem belum diukur."
+}
