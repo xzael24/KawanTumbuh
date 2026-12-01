@@ -264,7 +264,7 @@ class TreatmentDyscalculiaScreen extends StatelessWidget {
                       child: Image.asset(
                         item['image'] as String,
                         fit: BoxFit.cover,
-                        errorBuilder: (ctx, _, __) => Icon(
+                        errorBuilder: (ctx, e, s) => Icon(
                           Icons.calculate_rounded,
                           size: 32,
                           color: isSelected
