@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/auth_store.dart';
 import '../widgets/chatbot_overlay.dart';
 
 class ProfilScreen extends StatefulWidget {
@@ -545,12 +546,9 @@ class _ProfilScreenState extends State<ProfilScreen> {
           TextButton(
             onPressed: () {
               Navigator.pop(context);
-              // TODO: lakukan proses logout (clear session, navigasi ke login)
-              Navigator.pushNamedAndRemoveUntil(
-                context,
-                '/login',
-                (route) => false,
-              );
+              authStore.logout();
+              if (!context.mounted) return;
+              Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false);
             },
             child: Text(
               'Keluar',
