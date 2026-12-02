@@ -365,6 +365,30 @@ class DysgraphiaClassifier:
         if env_threshold:
             self.threshold = float(env_threshold)
 
+        # Gate tulisan tangan: input cetak ditolak sebelum klasifikasi disgrafia.
+        self.gate_rule = {}
+        self.gate_path = base_dir / "handwriting_gate_metadata.json"
+        if self.gate_path.exists():
+            with open(self.gate_path, 'r', encoding='utf-8') as f:
+                self.gate_rule = json.load(f).get('rule', {})
+
+    def _gate_says_printed(self, features_dict):
+        """True bila fitur gate menunjukkan ciri teks cetak.
+        
+        Gunakan logika OR dua klausa:
+        1) height_cov < 0.30: print foto nyata memiliki komponen sangat seragam/kecil
+        2) height_cov < 0.44 AND aspect_ratio_char_std < 1.9: print sintetis/standar
+        """
+        if not self.gate_rule:
+            return False
+        h = features_dict.get("height_cov", 1.0)
+        ar = features_dict.get("aspect_ratio_char_std", 1.0)
+        # Klausa 1: sangat rendah height_cov → print foto nyata (dilasi menempel)
+        clause1 = h < 0.30
+        # Klausa 2: standar gate AND dua fitur → print sintetis
+        clause2 = h < 0.44 and ar < 1.9
+        return clause1 or clause2
+
     def _predict_proba(self, features_dict):
         vector = np.array([features_dict[name] for name in self.feature_names]).reshape(1, -1)
         vector_scaled = self.scaler.transform(vector)
@@ -405,6 +429,29 @@ class DysgraphiaClassifier:
             prob_scores = self._predict_proba(features_dict)
             line_count = 1
 
+        # Gate: teks cetak tidak punya variabilitas yang diukur model, jadi
+        # hasil disgrafianya tidak bermakna. Tolak sebelum memberi label.
+        if self._gate_says_printed(features_dict):
+            return {
+                'image_path': str(image_path),
+                'filename': image_path.name,
+                'model_name': self.model_name,
+                'mode_desc': mode_desc,
+                'is_handwriting': False,
+                'content_type': 'printed_text',
+                'predicted_class': None,
+                'predicted_label': None,
+                'confidence_score': None,
+                'prob_low_potential': None,
+                'prob_potential': None,
+                'decision_threshold': round(self.threshold, 3),
+                'line_count': line_count,
+                'skew_degrees': round(float(skew_deg), 2),
+                'features': features_dict,
+                'orig_gray': gray_raw,
+                'cropped_binary': cropped_binary
+            }
+
         pred_class = int(prob_scores[1] >= self.threshold)
         prob_low = round(float(prob_scores[0]) * 100, 2)
         prob_pot = round(float(prob_scores[1]) * 100, 2)
@@ -416,6 +463,8 @@ class DysgraphiaClassifier:
             'filename': image_path.name,
             'model_name': self.model_name,
             'mode_desc': mode_desc,
+            'is_handwriting': True,
+            'content_type': 'handwriting',
             'predicted_class': pred_class,
             'predicted_label': pred_label,
             'confidence_score': conf_score,
@@ -446,6 +495,12 @@ def run_cli(image_path):
         print(f"File Citra         : {res['filename']}")
         print(f"Model Digunakan    : {res['model_name']}")
         print(f"Mode Preprocessing : {res['mode_desc']}")
+        if not res.get('is_handwriting', True):
+            print("Status             : BUKAN TULISAN TANGAN")
+            print("Pesan              : Ini bukan tulisan tangan")
+            print("Label disgrafia tidak diberikan untuk input cetak.")
+            print("=" * 65)
+            return
         print(f"Ambang Keputusan   : {res['decision_threshold']} | Baris: {res['line_count']} | Skew: {res['skew_degrees']}°")
         print(f"Status Diagnosis   : {badge}")
         print(f"Prediksi Label     : {res['predicted_label']}")
