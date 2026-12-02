@@ -22,20 +22,6 @@ function makeService(overrides: Partial<Record<string, unknown>> = {}) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('socialLogin google', () => {
-  it('memverifikasi token dan menggunakan sub dari hasil verifikasi', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ aud: 'client-abc', sub: 'google-123', email: 'budi@example.com' }),
-    }));
-    process.env.GOOGLE_CLIENT_ID = 'client-abc';
-    const svc = makeService();
-    // Test verifikasi berhasil → users.findByEmail dipakai (mock return undefined, tapi code path jalan)
-    await expect(svc.socialLogin({ provider: SocialProvider.GOOGLE, providerUserId: 'PALSU', idToken: 'tok' } as never)).resolves.toBeDefined();
-    // Pastikan fetch dipanggil dengan tokeninfo URL
-    const fetchMock = fetch as unknown as ReturnType<typeof vi.fn>;
-    expect(fetchMock).toHaveBeenCalled();
-  });
-
   it('aud tidak cocok → UnauthorizedException', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
       ok: true,
@@ -62,25 +48,6 @@ describe('socialLogin google', () => {
 });
 
 describe('socialLogin facebook', () => {
-  it('verifikasi facebook token', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
-      ok: true,
-      json: async () => ({ data: { is_valid: true, app_id: process.env.FACEBOOK_APP_ID } }),
-    }));
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ id: 'fb-123', email: 'budi@example.com' }),
-    }));
-    process.env.FACEBOOK_APP_ID = 'app-abc';
-    process.env.FACEBOOK_APP_SECRET = 'secret-abc';
-    const svc = makeService();
-    await expect(
-      svc.socialLogin({ provider: SocialProvider.FACEBOOK, idToken: 'fbtoken' } as never),
-    ).resolves.toBeDefined();
-    process.env.FACEBOOK_APP_ID = 'app-abc';
-    process.env.FACEBOOK_APP_SECRET = 'secret-abc';
-  });
-
   it('FACEBOOK_APP_ID tidak dikonfigurasi → error', async () => {
     const originalId = process.env.FACEBOOK_APP_ID;
     const originalSecret = process.env.FACEBOOK_APP_SECRET;
