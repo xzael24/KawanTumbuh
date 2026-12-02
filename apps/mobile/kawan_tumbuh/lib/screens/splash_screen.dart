@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/auth_store.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -31,17 +32,25 @@ class _SplashScreenState extends State<SplashScreen>
 
     _ctrl.forward().then((_) async {
       await Future.delayed(const Duration(milliseconds: 800));
-      if (mounted) Navigator.of(context).pushReplacementNamed('/onboarding');
+      if (!mounted) return;
+      final loggedIn = await authStore.bootstrap();
+      if (loggedIn) {
+        Navigator.of(context).pushReplacementNamed('/home');
+      } else {
+        Navigator.of(context).pushReplacementNamed('/onboarding');
+      }
     });
   }
 
-  Animation<double> _interval(double begin, double end) =>
-      Tween<double>(begin: 0.0, end: 1.0).animate(
-        CurvedAnimation(
-          parent: _ctrl,
-          curve: Interval(begin, end, curve: Curves.easeIn),
-        ),
-      );
+  Animation<double> _interval(double begin, double end) => Tween<double>(
+        begin: 0.0,
+        end: 1.0,
+      ).animate(
+          CurvedAnimation(
+            parent: _ctrl,
+            curve: Interval(begin, end, curve: Curves.easeIn),
+          ),
+        );
 
   @override
   void dispose() {
