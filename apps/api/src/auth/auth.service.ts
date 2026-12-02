@@ -162,10 +162,15 @@ export class AuthService {
   }
 
   async socialLogin(dto: SocialLoginDto, userAgent?: string): Promise<SessionResult> {
+    // Verifikasi token ke provider sebelum membuat sesi (jangan percaya body client).
+    const verified = await this.verifySocialToken(dto.provider, dto.idToken);
+    const providerUserId = verified.providerUserId;
+    const emailFromVerify = verified.email?.trim().toLowerCase() ?? null;
+
     let account = await this.socialAccountsRepository.findOne({
       where: {
         provider: dto.provider,
-        providerUserId: dto.providerUserId,
+        providerUserId,
       },
     });
 
@@ -174,13 +179,14 @@ export class AuthService {
       return this.issueSession(user, userAgent);
     }
 
-    if (!dto.email) {
+    const email = (dto.email?.trim().toLowerCase() ?? emailFromVerify ?? null);
+
+    if (!email) {
       throw new BadRequestException(
         'Email wajib dikirim saat akun sosial belum pernah ditautkan',
       );
     }
 
-    const email = dto.email.trim().toLowerCase();
     let user = await this.usersService.findByEmail(email);
 
     if (!user) {
@@ -197,13 +203,13 @@ export class AuthService {
         this.socialAccountsRepository.create({
           userId: user.id,
           provider: dto.provider,
-          providerUserId: dto.providerUserId,
+          providerUserId,
         }),
       );
     } catch {
       // Bisa terjadi race condition saat dua request menautkan akun yang sama.
       const existing = await this.socialAccountsRepository.findOne({
-        where: { provider: dto.provider, providerUserId: dto.providerUserId },
+        where: { provider: dto.provider, providerUserId },
       });
       if (!existing) {
         throw new BadRequestException('Gagal menautkan akun sosial');
@@ -212,6 +218,57 @@ export class AuthService {
     }
 
     return this.issueSession(user, userAgent);
+  }
+
+  /**
+   * Verifikasi token provider, kembalikan identitas yang terpercaya.
+   * - google: idToken → GET oauth2.googleapis.com/tokeninfo, aud == GOOGLE_CLIENT_ID
+   * - facebook: access token → debug_token + /me, app_id == FACEBOOK_APP_ID
+   */
+  private async verifySocialToken(
+    provider: SocialProvider,
+    token: string,
+  ): Promise<{ providerUserId: string; email?: string }> {
+    try {
+      if (provider === SocialProvider.GOOGLE) {
+        const clientId = process.env.GOOGLE_CLIENT_ID;
+        if (!clientId) throw new UnauthorizedException('GOOGLE_CLIENT_ID belum dikonfigurasi');
+        const res = await fetch(
+          `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`,
+        );
+        if (!res.ok) throw new UnauthorizedException('Token sosial tidak valid');
+        const info = (await res.json()) as { aud?: string; sub?: string; email?: string };
+        if (info.aud !== clientId) throw new UnauthorizedException('Token sosial tidak valid');
+        if (!info.sub) throw new UnauthorizedException('Token sosial tidak valid');
+        return { providerUserId: info.sub, email: info.email };
+      }
+
+      if (provider === SocialProvider.FACEBOOK) {
+        const appId = process.env.FACEBOOK_APP_ID;
+        const appSecret = process.env.FACEBOOK_APP_SECRET;
+        if (!appId || !appSecret) throw new UnauthorizedException('Facebook belum dikonfigurasi');
+        const debugRes = await fetch(
+          `https://graph.facebook.com/debug_token?input_token=${encodeURIComponent(token)}&access_token=${appId}|${appSecret}`,
+        );
+        if (!debugRes.ok) throw new UnauthorizedException('Token sosial tidak valid');
+        const debug = (await debugRes.json()) as { data?: { is_valid?: boolean; app_id?: string } };
+        if (debug.data?.is_valid !== true || debug.data?.app_id !== appId) {
+          throw new UnauthorizedException('Token sosial tidak valid');
+        }
+        const meRes = await fetch(
+          `https://graph.facebook.com/me?fields=id,email&access_token=${encodeURIComponent(token)}`,
+        );
+        if (!meRes.ok) throw new UnauthorizedException('Token sosial tidak valid');
+        const me = (await meRes.json()) as { id?: string; email?: string };
+        if (!me.id) throw new UnauthorizedException('Token sosial tidak valid');
+        return { providerUserId: me.id, email: me.email };
+      }
+
+      throw new UnauthorizedException('Provider sosial tidak dikenal');
+    } catch (err) {
+      if (err instanceof UnauthorizedException) throw err;
+      throw new UnauthorizedException('Token sosial tidak valid');
+    }
   }
 
   async listSocialAccounts(userId: string): Promise<SocialAccountInfo[]> {
