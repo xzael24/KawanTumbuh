@@ -28,6 +28,10 @@ class AuthService {
 
   Future<bool> hasToken() async => (await _storage.readRefresh()) != null;
 
+  Future<String?> readAccess() => _storage.readAccess();
+
+  Future<String?> readRefresh() => _storage.readRefresh();
+
   Future<AuthSession> persistSession(AuthSession session) async {
     await _storage.save(session);
     return session;
@@ -141,7 +145,7 @@ class AuthService {
     try {
       final req = http.Request(method, _uri(path))..headers.addAll(headers);
       final streamed = await _client.send(req).timeout(const Duration(seconds: 15));
-      return http.Response.fromStream(streamed);
+      return await http.Response.fromStream(streamed);
     } on Exception {
       throw const AuthException('Tidak dapat terhubung ke server');
     }
