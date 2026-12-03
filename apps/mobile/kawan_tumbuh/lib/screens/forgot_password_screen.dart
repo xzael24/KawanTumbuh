@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Entry point — Step 1: Lupa Password (input email)
+// Step 1: Lupa Password (input email)
 // ─────────────────────────────────────────────────────────────────────────────
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -22,7 +22,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   }
 
   void _onKirim() {
-    // TODO: implementasi kirim email reset password ke backend
     final email = _emailController.text.trim();
     if (email.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -30,10 +29,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       );
       return;
     }
-    // Navigasi ke Step 2: Verifikasi OTP
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => OtpVerificationScreen(email: email),
+        builder: (_) => ForgotPasswordOtpScreen(email: email),
       ),
     );
   }
@@ -50,12 +48,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Logo ────────────────────────────────────────────────
               _KawanTumbuhLogo(),
-
               const SizedBox(height: 40),
-
-              // ── Judul & Subjudul ─────────────────────────────────────
               Center(
                 child: Text(
                   'Lupa Password',
@@ -77,10 +71,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 32),
-
-              // ── Ilustrasi ────────────────────────────────────────────
               Center(
                 child: Image.asset(
                   'assets/images/reset_password_illustration.png',
@@ -88,15 +79,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   fit: BoxFit.contain,
                 ),
               ),
-
               const SizedBox(height: 40),
-
-              // ── Input Email ──────────────────────────────────────────
               _EmailField(controller: _emailController),
-
               const SizedBox(height: 16),
-
-              // ── Tombol Kirim ─────────────────────────────────────────
               _PrimaryButton(label: 'Kirim', onPressed: _onKirim),
             ],
           ),
@@ -107,19 +92,21 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Step 2: Masukkan Kode Verifikasi (OTP 6 digit)
+// Step 2: Kode Verifikasi OTP untuk flow Lupa Password
 // ─────────────────────────────────────────────────────────────────────────────
-class OtpVerificationScreen extends StatefulWidget {
+class ForgotPasswordOtpScreen extends StatefulWidget {
   final String email;
 
-  const OtpVerificationScreen({super.key, required this.email});
+  const ForgotPasswordOtpScreen({super.key, required this.email});
 
   @override
-  State<OtpVerificationScreen> createState() => _OtpVerificationScreenState();
+  State<ForgotPasswordOtpScreen> createState() =>
+      _ForgotPasswordOtpScreenState();
 }
 
-class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
+class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
   static const int _otpLength = 6;
+
   final List<TextEditingController> _controllers =
       List.generate(_otpLength, (_) => TextEditingController());
   final List<FocusNode> _focusNodes =
@@ -154,9 +141,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
     }
     // TODO: implementasi verifikasi OTP ke backend
     Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => const ResetPasswordScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const ResetPasswordScreen()),
     );
   }
 
@@ -179,12 +164,8 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Logo ────────────────────────────────────────────────
               _KawanTumbuhLogo(),
-
               const SizedBox(height: 40),
-
-              // ── Judul ────────────────────────────────────────────────
               Center(
                 child: Text(
                   'Masukkan Kode Verifikasi',
@@ -195,10 +176,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 8),
-
-              // ── Subjudul dengan email bold ───────────────────────────
               Center(
                 child: Text.rich(
                   TextSpan(
@@ -221,10 +199,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                   textAlign: TextAlign.center,
                 ),
               ),
-
               const SizedBox(height: 40),
-
-              // ── 6 Kotak OTP ──────────────────────────────────────────
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: List.generate(
@@ -236,18 +211,12 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 40),
-
-              // ── Tombol Verifikasi ────────────────────────────────────
               _PrimaryButton(
                 label: 'Verifikasi Sekarang',
                 onPressed: _onVerifikasi,
               ),
-
               const SizedBox(height: 16),
-
-              // ── Kirim Ulang ──────────────────────────────────────────
               Center(
                 child: Text.rich(
                   TextSpan(
@@ -278,7 +247,6 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 8),
             ],
           ),
@@ -330,9 +298,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     }
     // TODO: implementasi reset password ke backend
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-        builder: (_) => const ResetPasswordSuccessScreen(),
-      ),
+      MaterialPageRoute(builder: (_) => const ResetPasswordSuccessScreen()),
     );
   }
 
@@ -348,12 +314,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Logo ────────────────────────────────────────────────
               _KawanTumbuhLogo(),
-
               const SizedBox(height: 40),
-
-              // ── Judul & Subjudul ─────────────────────────────────────
               Center(
                 child: Text(
                   'Reset Password',
@@ -375,10 +337,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                   ),
                 ),
               ),
-
               const SizedBox(height: 32),
-
-              // ── Input Password Baru ──────────────────────────────────
               _PasswordFieldWithIcon(
                 controller: _passwordController,
                 hint: 'Password baru',
@@ -386,10 +345,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 onToggle: () =>
                     setState(() => _obscurePassword = !_obscurePassword),
               ),
-
               const SizedBox(height: 16),
-
-              // ── Input Konfirmasi Password ────────────────────────────
               _PasswordFieldWithIcon(
                 controller: _confirmController,
                 hint: 'Konfirmasi password baru',
@@ -397,10 +353,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 onToggle: () =>
                     setState(() => _obscureConfirm = !_obscureConfirm),
               ),
-
               const SizedBox(height: 40),
-
-              // ── Tombol Kirim ─────────────────────────────────────────
               _PrimaryButton(label: 'Kirim', onPressed: _onKirim),
             ],
           ),
@@ -426,12 +379,8 @@ class ResetPasswordSuccessScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ── Logo ────────────────────────────────────────────────
               _KawanTumbuhLogo(),
-
               const SizedBox(height: 40),
-
-              // ── Judul & Subjudul ─────────────────────────────────────
               Center(
                 child: Text(
                   'Reset Password',
@@ -453,10 +402,7 @@ class ResetPasswordSuccessScreen extends StatelessWidget {
                   ),
                 ),
               ),
-
               const SizedBox(height: 32),
-
-              // ── Ilustrasi ────────────────────────────────────────────
               Center(
                 child: Image.asset(
                   'assets/images/reset_password_illustration.png',
@@ -464,10 +410,7 @@ class ResetPasswordSuccessScreen extends StatelessWidget {
                   fit: BoxFit.contain,
                 ),
               ),
-
               const SizedBox(height: 40),
-
-              // ── Tombol Kembali ke Login ──────────────────────────────
               _PrimaryButton(
                 label: 'Kembali ke Login',
                 onPressed: () {
@@ -477,7 +420,6 @@ class ResetPasswordSuccessScreen extends StatelessWidget {
                   );
                 },
               ),
-
               const SizedBox(height: 8),
             ],
           ),
@@ -491,7 +433,6 @@ class ResetPasswordSuccessScreen extends StatelessWidget {
 // Shared Widgets
 // ─────────────────────────────────────────────────────────────────────────────
 
-// Logo KawanTumbuh
 class _KawanTumbuhLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -520,7 +461,6 @@ class _KawanTumbuhLogo extends StatelessWidget {
   }
 }
 
-// Input Email dengan icon amplop
 class _EmailField extends StatelessWidget {
   final TextEditingController controller;
 
@@ -562,7 +502,6 @@ class _EmailField extends StatelessWidget {
   }
 }
 
-// Kotak OTP satu digit
 class _OtpBox extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;
@@ -604,8 +543,7 @@ class _OtpBox extends StatelessWidget {
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide:
-                const BorderSide(color: Color(0xFF5F8F8A), width: 1.5),
+            borderSide: const BorderSide(color: Color(0xFF5F8F8A), width: 1.5),
           ),
         ),
         onChanged: onChanged,
@@ -614,7 +552,6 @@ class _OtpBox extends StatelessWidget {
   }
 }
 
-// Password field dengan icon kunci di kiri
 class _PasswordFieldWithIcon extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
@@ -674,7 +611,6 @@ class _PasswordFieldWithIcon extends StatelessWidget {
   }
 }
 
-// Tombol utama hijau
 class _PrimaryButton extends StatelessWidget {
   final String label;
   final VoidCallback onPressed;

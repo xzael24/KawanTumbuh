@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'step_name.dart';
 import 'step_gender.dart';
-import 'step_class.dart';
 import 'step_date_of_birth.dart';
 import 'step_avatar.dart';
 
@@ -11,13 +10,12 @@ import 'step_avatar.dart';
 class _ProfileData {
   String name = '';
   String gender = ''; // 'laki-laki' | 'perempuan'
-  String kelas = ''; // 'Kelas 1' .. 'Kelas 6'
   DateTime? dateOfBirth;
   String? photoPath;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Entry point — koordinator 4 langkah
+// Entry point — koordinator 3 langkah (nama → gender → tanggal lahir → avatar)
 // ─────────────────────────────────────────────────────────────────────────────
 class AddProfileScreen extends StatefulWidget {
   const AddProfileScreen({super.key});
@@ -31,7 +29,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
   int _step = 0; // 0-based (0..3)
 
   void _nextStep() {
-    if (_step < 4) setState(() => _step++);
+    if (_step < 3) setState(() => _step++);
   }
 
   void _prevStep() {
@@ -53,7 +51,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
         return StepName(
           initialValue: _data.name,
           step: 0,
-          totalSteps: 5,
+          totalSteps: 4,
           onBack: _prevStep,
           onNext: (name) { _data.name = name; _nextStep(); },
         );
@@ -61,30 +59,22 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
         return StepGender(
           initialValue: _data.gender,
           step: 1,
-          totalSteps: 5,
+          totalSteps: 4,
           onBack: _prevStep,
           onNext: (gender) { _data.gender = gender; _nextStep(); },
         );
       case 2:
-        return StepClass(
-          initialValue: _data.kelas,
-          step: 2,
-          totalSteps: 5,
-          onBack: _prevStep,
-          onNext: (kelas) { _data.kelas = kelas; _nextStep(); },
-        );
-      case 3:
         return StepDateOfBirth(
           initialValue: _data.dateOfBirth,
-          step: 3,
-          totalSteps: 5,
+          step: 2,
+          totalSteps: 4,
           onBack: _prevStep,
           onNext: (dob) { _data.dateOfBirth = dob; _nextStep(); },
         );
-      case 4:
+      case 3:
         return StepAvatar(
-          step: 4,
-          totalSteps: 5,
+          step: 3,
+          totalSteps: 4,
           onBack: _prevStep,
           onFinish: (path) { _data.photoPath = path; _finish(); },
         );
@@ -110,5 +100,4 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
       ),
     );
   }
-
 }
