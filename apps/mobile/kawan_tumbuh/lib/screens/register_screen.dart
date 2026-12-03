@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../core/constants/app_constants.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -34,8 +35,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       );
       return;
     }
-    // Navigasi ke Add Profile setelah register berhasil
-    Navigator.of(context).pushReplacementNamed('/add-profile');
+    // Navigasi ke OTP Verification setelah register berhasil
+    Navigator.of(context).pushNamed(
+      AppConstants.routeOtpVerification,
+      arguments: _emailController.text.trim(),
+    );
   }
 
   void _onGoogleSignIn() {
