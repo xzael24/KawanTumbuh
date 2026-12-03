@@ -22,10 +22,13 @@ import { RefreshTokenDto } from './dto/refresh-token.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { SocialLoginDto } from './dto/social-login.dto.js';
 import { VerifyResetCodeDto } from './dto/verify-reset-code.dto.js';
+import { VerifyOtpDto } from './dto/verify-otp.dto.js';
 import { PasswordResetCode } from './entities/password-reset-code.entity.js';
+import { OtpCode } from './entities/otp-code.entity.js';
 import { RefreshToken } from './entities/refresh-token.entity.js';
-import { SocialAccount } from './entities/social-account.entity.js';
+import { SocialAccount, SocialProvider } from './entities/social-account.entity.js';
 import { JwtService } from './jwt.service.js';
+import { EmailService } from '../common/email.service.js';
 
 const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 hari
 const RESET_CODE_TTL_MS = 10 * 60 * 1000; // 10 menit
@@ -65,6 +68,9 @@ export class AuthService {
     private readonly socialAccountsRepository: Repository<SocialAccount>,
     @InjectRepository(PasswordResetCode)
     private readonly resetCodesRepository: Repository<PasswordResetCode>,
+    @InjectRepository(OtpCode)
+    private readonly otpCodesRepository: Repository<OtpCode>,
+    private readonly emailService: EmailService,
   ) {}
 
   async register(dto: CreateUserDto): Promise<SessionResult> {
@@ -162,8 +168,20 @@ export class AuthService {
   }
 
   async socialLogin(dto: SocialLoginDto, userAgent?: string): Promise<SessionResult> {
+    const { provider, idToken, code } = dto;
+
+    let token: string;
+    if (provider === SocialProvider.FACEBOOK && code) {
+      token = await this.exchangeFacebookCode(code);
+    } else {
+      if (!idToken) {
+        throw new BadRequestException('idToken atau code wajib dikirim');
+      }
+      token = idToken;
+    }
+
     // Verifikasi token ke provider sebelum membuat sesi (jangan percaya body client).
-    const verified = await this.verifySocialToken(dto.provider, dto.idToken);
+    const verified = await this.verifySocialToken(provider, token);
     const providerUserId = verified.providerUserId;
     const emailFromVerify = verified.email?.trim().toLowerCase() ?? null;
 
@@ -271,6 +289,34 @@ export class AuthService {
     }
   }
 
+  /**
+   * Tukar Facebook authorization code ke access token via Graph API.
+     * Parameter `code` dikirim dari frontend (`response_type=code` WebView flow).
+     */
+    private async exchangeFacebookCode(code: string): Promise<string> {
+      const appId = process.env.FACEBOOK_APP_ID;
+      const appSecret = process.env.FACEBOOK_APP_SECRET;
+      if (!appId || !appSecret) throw new UnauthorizedException('Facebook belum dikonfigurasi');
+      // Gunakan redirect_uri yang sama dengan frontend diubah WebView
+      const redirectUri = process.env.FACEBOOK_REDIRECT_URI ?? 'http://localhost:8080/auth/facebook/callback';
+      const url = `https://graph.facebook.com/v23.0/oauth/access_token?client_id=${encodeURIComponent(appId)}&redirect_uri=${encodeURIComponent(redirectUri)}&client_secret=${encodeURIComponent(appSecret)}&code=${encodeURIComponent(code)}`;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) {
+          const txt = await res.text();
+          throw new UnauthorizedException('Kode login Facebook tidak valid: ' + txt);
+        }
+        const data = (await res.json()) as { access_token?: string };
+        if (!data.access_token) {
+          throw new UnauthorizedException('Kode login Facebook tidak valid: response tidak mengandung access_token');
+        }
+        return data.access_token;
+      } catch (err) {
+        if (err instanceof UnauthorizedException) throw err;
+        throw new UnauthorizedException('Token sosial tidak valid');
+      }
+    }
+
   async listSocialAccounts(userId: string): Promise<SocialAccountInfo[]> {
     const accounts = await this.socialAccountsRepository.find({
       where: { userId },
@@ -344,6 +390,89 @@ export class AuthService {
   ): Promise<{ valid: boolean; expiresAt: Date }> {
     const record = await this.consumeResetCode(dto.email, dto.code);
     return { valid: true, expiresAt: record.expiresAt };
+  }
+
+  /** *--- OTP EMAIL --- */
+
+  async sendOtp(dto: { email: string }): Promise<{ success: boolean; message: string; otp?: string }> {
+    const email = dto.email.trim().toLowerCase();
+    const user = await this.usersService.findByEmail(email);
+    if (!user) {
+      // Tetap sukses agar attacker tidak bisa menebak email terdaftar
+      return { success: true, message: 'Jika email terdaftar, kode OTP sudah dikirim.' };
+    }
+    // Hapus kode OTP lama belum digunakan
+    // (kosongkan karena kita pakai repository baru; jika mau reuse PasswordResetCode,
+    // bisa update filter di sini)
+
+    const code = randomNumericCode(6);
+    await this.otpCodesRepository.save(
+      this.otpCodesRepository.create({
+        email,
+        codeHash: sha256(code),
+        expiresAt: new Date(Date.now() + 5 * 60 * 1000), // 5 menit
+        usedAt: null,
+        attempts: 0,
+      }),
+    );
+
+    await this.emailService.sendOtpEmail(email, code);
+
+    const response: { success: boolean; message: string; otp?: string } = {
+      success: true,
+      message: 'Kode OTP sudah dikirim ke email Anda.',
+    };
+
+    return response;
+  }
+
+  async verifyOtp(dto: VerifyOtpDto): Promise<{ success: boolean; message: string; session?: any }> {
+    const email = dto.email.trim().toLowerCase();
+    const code = dto.code;
+
+    const record = await this.otpCodesRepository.findOne({
+      where: { email, usedAt: IsNull() },
+      order: { createdAt: 'DESC' },
+    });
+
+    if (!record) {
+      return { success: false, message: 'Kode OTP tidak valid atau sudah kadaluarsa.' };
+    }
+
+    // Cek attempt
+    record.attempts += 1;
+    if (record.attempts >= 3) {
+      record.usedAt = new Date();
+      await this.otpCodesRepository.save(record);
+      return { success: false, message: 'Terlalu banyak percobaan. Kode OTP batal.' };
+    }
+
+    // Cek expired
+    if (record.expiresAt.getTime() <= Date.now()) {
+      record.usedAt = new Date();
+      await this.otpCodesRepository.save(record);
+      return { success: false, message: 'Kode OTP sudah kadaluarsa.' };
+    }
+
+    // Cek kode
+    const codeHash = sha256(code);
+    if (record.codeHash !== codeHash) {
+      await this.otpCodesRepository.save(record);
+      return { success: false, message: 'Kode OTP salah.' };
+    }
+
+    // Kode valid → buat session user
+    const user = await this.usersService.findByEmail(email);
+    if (!user) {
+      return { success: false, message: 'User tidak ditemukan.' };
+    }
+
+    const session = await this.issueSession(user);
+    // Hapus kode setelah digunakan
+    record.usedAt = new Date();
+    await this.otpCodesRepository.save(record);
+
+    return { success: true, message: 'Login berhasil', session };
   }
 
   async resetPassword(

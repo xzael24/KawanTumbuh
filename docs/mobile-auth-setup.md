@@ -28,11 +28,16 @@ flutter run --dart-define=API_BASE_URL=http://192.168.x.x:3000/api/v1
    - **Jenis aplikasi**: *Web application*
    - **Nama**: bebas (mis. `kawan_tumbuh_web`)
    - **URI redirect authorized**: kosongkan (tidak digunakan di flow ini)
-4. **Konfigurasi Android**:
+4. **Konfigurasi Android** (WAJIB, kalau tidak Google menolak dengan
+   `[8] Unknown error [status=UNREGISTERED_ON_API_CONSOLE]`):
    - Pilih *Android* sebagai platform
-   - **Package name**: `id.ac.kawan.kawantumbuh` (sesuai `android/app/build.gradle`)
-   - **Signing-certificate fingerprint**: SHA-1 aplikasi produksi atau debug
-     - *Debug*: `keytool -list -v -keystore ~/.android/debug.keystore`
+   - **Package name**: `com.example.kawantumbuh` — harus sama dengan
+     `applicationId` di `android/app/build.gradle.kts`, **bukan** `namespace`
+     (`com.example.kawan_tumbuh`) dan bukan `id.ac.kawan.kawantumbuh`
+   - **Signing-certificate fingerprint**: SHA-1 keystore yang benar-benar
+     dipakai menandatangani APK
+     - *Debug*: `keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android -keypass android`
+     - Verifikasi dari APK terpasang: `apksigner verify --print-certs app-debug.apk`
    - Klik **Create**
 5. **Ambil **Web Client ID** (penting!)**:
    - Kembali ke *Web application*
@@ -41,18 +46,31 @@ flutter run --dart-define=API_BASE_URL=http://192.168.x.x:3000/api/v1
 
 ## 3. Mendapatkan **Facebook App ID**
 
+Login Facebook di app ini **tidak memakai SDK native**. Dialog OAuth dibuka di
+WebView lalu redirect ke `https://www.facebook.com/connect/login_success.html`;
+access token diambil dari fragment URL dan diverifikasi backend. Konsekuensinya
+**tidak perlu platform Android terdaftar** — berguna karena Meta menolak
+pendaftaran platform Android untuk app yang belum tayang di Play Store.
+
 1. Buka **Meta Developer Portal**: https://developers.facebook.com/
 2. Buat **New App**
-3. **Konfigurasi Platform**:
-   - **Add Platform** → *Android*
-     - *Package name*: `id.ac.kawan.kawantumbuh`
-     - *Class name* (opsional): biarkan kosong
-   - **Add Platform** → *iOS* (jika target iOS ada)
-   - **Add Platform** → *Web* (opsional)
-4. **Ambil **App ID****:
-   - Di dashboard app, catat **App ID**-nya (bentuk: `123456789012`)
-5. **Ambil **Client Token** (opsional, untuk debugging)**:
-   - Di *Tools & Support*, dapatkan token untuk debugging
+3. **Products → Facebook Login → Settings**:
+   - **Client OAuth login**: Yes
+   - **Web OAuth login**: Yes
+   - **Enforce HTTPS**: No (dev)
+   - **Valid OAuth Redirect URIs**: `http://localhost:8080/auth/facebook/callback`
+4. **App settings → Basic**: catat **App ID**. Isi ke
+   `lib/screens/facebook_web_login_page.dart` (konstanta `_facebookAppId`)
+   atau lewat `--dart-define=FACEBOOK_APP_ID=...`.
+   **App Secret** hanya untuk `apps/api/.env` (`FACEBOOK_APP_ID`,
+   `FACEBOOK_APP_SECRET`); jangan pernah ditaruh di app.
+5. **Mode app**: selama masih *Development*, hanya akun Admin/Developer/Tester
+   (**App roles → Roles**) yang bisa login.
+6. Kalau nanti app sudah tayang di Play Store dan ingin memakai SDK native
+   (login lewat app Facebook, bukan WebView), baru tambahkan platform Android:
+   package `com.example.kawantumbuh`, class
+   `com.example.kawan_tumbuh.MainActivity`, key hash
+   `CamrYZIbwVNpuALaTRuVZ3hE7eg=`.
 
 ## 4. Konfigurasi File `.env`
 
@@ -77,70 +95,22 @@ FACEBOOK_APP_SECRET=abcdef1234567890abcdef1234567890
 
 ## 5. Konfigurasi Platform Mobile
 
-### Android (`android/app/build.gradle`)
+### Android (`android/app/build.gradle.kts`)
 
-```gradle
-apply from: file("../../../node_modules/@react-native-community/cli-platform-android/native_modules.gradle"; project: "", degree: 0)
-project.ext.react = [
-  enableHermes: false,  # atau true sesuai kebutuhan
-]
-```
+Tidak ada perubahan Gradle atau `AndroidManifest.xml`. Login Facebook memakai
+`webview_flutter` (sudah jadi dependency), jadi tidak ada meta-data SDK/App ID
+yang perlu didaftarkan di manifest.
 
-### iOS (`ios/Podfile`)
+### App ID
 
-```ruby
-# Podfile sudah termodifikasi otomatis saat `pod install`
-```
+Satu tempat: `lib/screens/facebook_web_login_page.dart` (`_facebookAppId`),
+atau override saat build dengan `--dart-define=FACEBOOK_APP_ID=...`.
+App ID sama dengan `FACEBOOK_APP_ID` di `apps/api/.env`.
 
-### AndroidManifest.xml (`apps/mobile/kawan_tumbuh/android/app/src/main/AndroidManifest.xml`)
+### iOS
 
-```xml
-<!-- Di bagian <application> -->
-<meta-data
-    android:name="com.google.android.gms.version"
-    android:value="@integer/google_play_services_version" />
-
-<!-- Google Sign-In -->
-<meta-data
-    android:name="com.google.android.gms.auth.api.signing.constraint_algorithm"
-    android:value="linear" />
-
-<!-- Facebook Login -->
-<meta-property
-    fb:app_id="FACEBOOK_APP_ID dari .env"
-    android:value="@string/facebook_app_id" />
-<meta-property
-    fb:admins="@string/facebook_admins"
-    android:value="@string/facebook_admins" />
-```
-
-Catatan: konfigurasi Facebook di Android membutuhkan `strings.xml` di `res/values/strings.xml`:
-
-```xml
-<string name="facebook_app_id">FACEBOOK_APP_ID dari .env</string>
-<string name="facebook_admins">YOUR_FACEBOOK_USER_ID</string>
-```
-
-### Info.plist (`apps/mobile/kawan_tumbuh/ios/Runner/Info.plist`)
-
-```xml
-<!-- Google Sign-In -->
-<key>GIDClientID</key>
-<string>FACEBOOK_APP_ID dari .env (Google Web Client ID)</string>
-
-<!-- Facebook Login -->
-<key>CFBundleURLTypes</key>
-<array>
-    <dict>
-        <key>CFBundleTypeRole</key>
-        <string>Editor</string>
-    </dict>
-</array>
-<key>CFBundleURLSchemes</key>
-<array>
-    <string>fbFACEBOOK_APP_ID dari .env</string>
-</array>
-```
+Belum dikonfigurasi. Untuk iOS nanti WebView-nya tetap jalan tanpa konfigurasi
+tambahan (redirect ke domain Facebook, bukan custom scheme).
 
 ## 6. Verifikasi Setelah Setup
 
@@ -153,22 +123,29 @@ flutter run
 Coba login/register dengan:
 - Email/password biasa
 - Tombol "Lanjutkan dengan Google" (harus bisa memulai flow `google_sign_in`)
-- Tombol "Lanjutkan dengan Facebook" (harus memulai flow `flutter_facebook_auth`)
+- Tombol "Lanjutkan dengan Facebook" (harus membuka halaman login Facebook di
+  dalam app, lalu kembali ke Home)
 
 Jika token tidak valid, cek:
 1. `.env` nilai `GOOGLE_CLIENT_ID` dan `GOOGLE_SERVER_CLIENT_ID` sudah tepat
 2. `.env` nilai `FACEBOOK_APP_ID` dan `FACEBOOK_APP_SECRET` sudah tepat
-3. Package name di Android/iOS sesuai
+3. Package name Android cocok dengan OAuth client Google
 4. SHA-1 fingerprint Android sudah dikonfigurasi di Google Cloud Console
 
 ## 7. Troubleshooting
 
 | Masalah | Solusi |
 |---------|--------|
+| `[16] Account reauth failed` / `GoogleSignInExceptionCode.canceled` | Penyebab sebenarnya ada di logcat: `[8] Unknown error [status=UNREGISTERED_ON_API_CONSOLE]` = Android OAuth client belum terdaftar. Buat client tipe *Android* dengan package `com.example.kawantumbuh` + SHA-1 APK (lihat §2 langkah 4), tunggu ±5–10 menit |
 | `LOGIN GOOGLE BELUM DIKONFIGURASI` | Cek `GOOGLE_SERVER_CLIENT_ID` di `.env` dan SHA-1 Android di Google Cloud |
-| `LOGIN FACEBOOK BELUM DIKONFIGURASI` | Cek `FACEBOOK_APP_ID` dan `FACEBOOK_APP_SECRET` di `.env`, serta konfigurasi platform di Meta Developer |
+| `Ada masalah saat memverifikasi nama paket` (form Add Platform Android) | Meta mengecek package ke Play Store; app yang masih sideload tidak bisa. Jangan pakai form itu — login Facebook app ini lewat WebView (lihat §3) |
+| `Aplikasi tidak aktif` di halaman login Facebook | App masih *Development mode* dan akun FB yang login bukan Admin/Tester. Tambahkan di **App roles → Roles** |
+| `URL blocked: This redirect failed because the redirect URI is not whitelisted` | `http://localhost:8080/auth/facebook/callback` belum ada di **Facebook Login → Settings → Valid OAuth Redirect URIs** |
+| `Login Facebook gagal: ...` (halaman error di WebView) | Pesan Meta ditampilkan apa adanya; biasanya redirect URI/mode app. Cek §3 langkah 3 |
+| `Facebook belum dikonfigurasi` (dari backend) | `FACEBOOK_APP_ID` / `FACEBOOK_APP_SECRET` di `apps/api/.env` masih kosong, lalu restart backend |
+| `LOGIN FACEBOOK BELUM DIKONFIGURASI` | Pesan lama, sudah tidak dipakai |
 | `401 Invalid social token` | Cek `.env` `GOOGLE_CLIENT_ID` cocok dengan `aud` dari token Google, atau `FACEBOOK_APP_ID` cocok dengan `app_id` dari debug token |
-| `Network error` | Pastikan backend running dan `--dart-define` URL benar untuk HP fisik |
+| `Network error` | Pastikan backend running dan `--dart-define` URL benar untuk HP fisik. HP fisik via USB: `adb reverse tcp:3000 tcp:3000` lalu pakai `http://127.0.0.1:3000/api/v1` |
 
 ---
 *Dokumen ini dibuat berdasarkan spesifikasi desain auth mobile (2026-12-02).

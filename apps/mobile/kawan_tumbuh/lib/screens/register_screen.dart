@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_store.dart';
 import '../services/auth_service.dart';
 import '../services/social_auth_service.dart';
+import 'forgot_password_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -63,8 +64,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
         password: _passwordController.text.trim(),
         termsAccepted: _agreeToTerms,
       );
+      await authStore.sendOtp(email: _emailController.text.trim());
       if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed('/add-profile');
+      // Navigasi ke verifikasi OTP setelah register
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => OtpVerificationForRegisterScreen(
+            email: _emailController.text.trim(),
+            onVerified: () => Navigator.of(context).pushReplacementNamed('/add-profile'),
+          ),
+        ),
+      );
     } on AuthException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     } catch (_) {
@@ -78,8 +88,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
     setState(() => _loading = true);
     try {
       final svc = SocialAuthService();
-      final session = provider == 'google' ? await svc.signInWithGoogle() : await svc.signInWithFacebook();
-      await authStore.socialLogin(provider: provider, idToken: session.accessToken);
+      String idToken;
+      if (provider == 'google') {
+        idToken = await svc.signInWithGoogle();
+        await authStore.socialLogin(provider: provider, idToken: idToken);
+      } else {
+        // facebook: ambil code dari WebView, lalu facebookLogin (backend tukar code→token)
+        idToken = await svc.signInWithFacebook(context);
+        await authStore.facebookLogin(code: idToken);
+      }
       if (!mounted) return;
       Navigator.of(context).pushReplacementNamed('/home');
     } on AuthException catch (e) {

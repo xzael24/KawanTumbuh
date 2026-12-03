@@ -79,6 +79,25 @@ class AuthService {
     return persistSession(AuthSession.fromJson(body));
   }
 
+  Future<AuthSession> facebookCodeLogin({required String code}) async {
+    final body = await _post('/auth/social', {'provider': 'facebook', 'code': code});
+    return persistSession(AuthSession.fromJson(body));
+  }
+
+  Future<Map<String, dynamic>> sendOtp({required String email}) async {
+    return await _post('/auth/send-otp', {'email': email});
+  }
+
+  Future<AuthSession> verifyOtp({required String email, required String code}) async {
+    final body = await _post('/auth/verify-otp', {'email': email, 'code': code});
+    if (body['success'] != true) {
+      throw AuthException(body['message'] as String? ?? 'Kode OTP salah');
+    }
+    final session = body['session'] as Map<String, dynamic>?;
+    if (session == null) throw const AuthException('Sesi tidak valid');
+    return persistSession(AuthSession.fromJson(session));
+  }
+
   Future<AuthUser> me() async {
     final body = await _authedRequest('GET', '/auth/me');
     return AuthUser.fromJson(body);

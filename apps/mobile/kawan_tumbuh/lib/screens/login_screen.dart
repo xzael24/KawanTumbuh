@@ -52,8 +52,15 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _loading = true);
     try {
       final svc = SocialAuthService();
-      final session = provider == 'google' ? await svc.signInWithGoogle() : await svc.signInWithFacebook();
-      await authStore.socialLogin(provider: provider, idToken: session.accessToken);
+      String idToken;
+      if (provider == 'google') {
+        idToken = await svc.signInWithGoogle();
+        await authStore.socialLogin(provider: provider, idToken: idToken);
+      } else {
+        // facebook: ambil code dari WebView, lalu facebookLogin (backend tukar code→token)
+        idToken = await svc.signInWithFacebook(context);
+        await authStore.facebookLogin(code: idToken);
+      }
       if (!mounted) return;
       Navigator.of(context).pushReplacementNamed('/home');
     } on AuthException catch (e) {

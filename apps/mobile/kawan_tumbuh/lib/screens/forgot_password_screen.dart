@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/auth_store.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Entry point — Step 1: Lupa Password (input email)
@@ -11,6 +12,8 @@ class ForgotPasswordScreen extends StatefulWidget {
   @override
   State<ForgotPasswordScreen> createState() => _ForgotPasswordScreenState();
 }
+
+
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final TextEditingController _emailController = TextEditingController();
@@ -248,6 +251,189 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
               const SizedBox(height: 16),
 
               // ── Kirim Ulang ──────────────────────────────────────────
+              Center(
+                child: Text.rich(
+                  TextSpan(
+                    text: 'Belum menerima kode? ',
+                    style: GoogleFonts.quicksand(
+                      fontSize: 14,
+                      color: const Color(0xFF4A4A4A),
+                    ),
+                    children: [
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.baseline,
+                        baseline: TextBaseline.alphabetic,
+                        child: GestureDetector(
+                          onTap: _onKirimUlang,
+                          child: Text(
+                            'Kirim Ulang',
+                            style: GoogleFonts.quicksand(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
+                              color: const Color(0xFF5F8F8A),
+                              decoration: TextDecoration.underline,
+                              decorationColor: const Color(0xFF5F8F8A),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+                    
+// ─────────────────────────────────────────────────────────────────────────────
+// Step 1b: Verifikasi OTP untuk registrasi (call after register backend)
+// ─────────────────────────────────────────────────────────────────────────────
+class OtpVerificationForRegisterScreen extends StatefulWidget {
+  final String email;
+  final VoidCallback? onVerified;
+
+  const OtpVerificationForRegisterScreen({
+    super.key,
+    required this.email,
+    this.onVerified,
+  });
+
+  @override
+  State<OtpVerificationForRegisterScreen> createState() => _OtpVerificationForRegisterScreenState();
+}
+
+class _OtpVerificationForRegisterScreenState extends State<OtpVerificationForRegisterScreen> {
+  static const int _otpLength = 6;
+  final List<TextEditingController> _controllers =
+      List.generate(_otpLength, (_) => TextEditingController());
+  final List<FocusNode> _focusNodes =
+      List.generate(_otpLength, (_) => FocusNode());
+
+  @override
+  void dispose() {
+    for (final c in _controllers) {
+      c.dispose();
+    }
+    for (final f in _focusNodes) {
+      f.dispose();
+    }
+    super.dispose();
+  }
+
+  void _onChanged(String value, int index) {
+    if (value.length == 1 && index < _otpLength - 1) {
+      _focusNodes[index + 1].requestFocus();
+    } else if (value.isEmpty && index > 0) {
+      _focusNodes[index - 1].requestFocus();
+    }
+  }
+
+  void _onVerifikasi() {
+    final otp = _controllers.map((c) => c.text).join();
+    if (otp.length < _otpLength) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Masukkan kode verifikasi lengkap.')),
+      );
+      return;
+    }
+    authStore.verifyOtp(email: widget.email, code: otp).then((session) {
+      widget.onVerified?.call();
+      Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
+    }).catchError((e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('AuthException: ', ''))),
+      );
+    });
+  }
+
+  void _onKirimUlang() {
+    authStore.sendOtp(email: widget.email);
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Kode verifikasi telah dikirim ulang.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.white,
+      resizeToAvoidBottomInset: true,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _KawanTumbuhLogo(),
+
+              const SizedBox(height: 40),
+
+              Center(
+                child: Text(
+                  'Masukkan Kode Verifikasi',
+                  style: GoogleFonts.quicksand(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1A1A1A),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 8),
+
+              Center(
+                child: Text.rich(
+                  TextSpan(
+                    text: 'Kita telah mengirimkan kode ke ',
+                    style: GoogleFonts.quicksand(
+                      fontSize: 14,
+                      color: const Color(0xFF7A7A7A),
+                    ),
+                    children: [
+                      TextSpan(
+                        text: widget.email,
+                        style: GoogleFonts.quicksand(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: const Color(0xFF1A1A1A),
+                        ),
+                      ),
+                    ],
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
+
+              const SizedBox(height: 40),
+
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: List.generate(
+                  _otpLength,
+                  (index) => _OtpBox(
+                    controller: _controllers[index],
+                    focusNode: _focusNodes[index],
+                    onChanged: (val) => _onChanged(val, index),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 40),
+
+              _PrimaryButton(
+                label: 'Verifikasi Sekarang',
+                onPressed: _onVerifikasi,
+              ),
+
+              const SizedBox(height: 16),
+
               Center(
                 child: Text.rich(
                   TextSpan(

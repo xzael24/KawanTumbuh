@@ -34,6 +34,7 @@ class _SplashScreenState extends State<SplashScreen>
       await Future.delayed(const Duration(milliseconds: 800));
       if (!mounted) return;
       final loggedIn = await authStore.bootstrap();
+      if (!mounted) return;
       if (loggedIn) {
         Navigator.of(context).pushReplacementNamed('/home');
       } else {

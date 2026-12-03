@@ -90,6 +90,40 @@ class AuthStore extends ChangeNotifier {
     }
   }
 
+  Future<void> facebookLogin({required String code}) async {
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final session = await _service.facebookCodeLogin(code: code);
+      _session = session;
+      notifyListeners();
+    } catch (e) {
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<Map<String, dynamic>> sendOtp({required String email}) async {
+    return await _service.sendOtp(email: email);
+  }
+
+  Future<void> verifyOtp({required String email, required String code}) async {
+    _isLoading = true;
+    notifyListeners();
+    try {
+      final session = await _service.verifyOtp(email: email, code: code);
+      _session = session;
+      notifyListeners();
+    } catch (e) {
+      rethrow;
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
+  }
+
   Future<void> logout() async {
     _isLoading = true;
     notifyListeners();
