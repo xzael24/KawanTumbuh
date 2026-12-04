@@ -31,6 +31,7 @@ import 'screens/chatbot_screen.dart';
 import 'screens/treatment_huruf_bunyi_materi_screen.dart';
 import 'screens/treatment_huruf_bunyi_soal_screen.dart';
 import 'screens/treatment_huruf_bunyi_selesai_screen.dart';
+import 'screens/otp_verification_screen.dart';
 import 'core/constants/app_constants.dart';
 
 void main() {
@@ -93,6 +94,15 @@ class KawanTumbuhApp extends StatelessWidget {
         AppConstants.routeTreatmentHurufBunyiMateri:  (context) => const TreatmentHurufBunyiMateriScreen(),
         AppConstants.routeTreatmentHurufBunyiSoal:    (context) => const TreatmentHurufBunyiSoalScreen(),
         AppConstants.routeTreatmentHurufBunyiSelesai: (context) => const TreatmentHurufBunyiSelesaiScreen(),
+      },
+      onGenerateRoute: (settings) {
+        if (settings.name == AppConstants.routeOtpVerification) {
+          final email = (settings.arguments as String?) ?? '';
+          return MaterialPageRoute(
+            builder: (_) => OtpVerificationScreen(email: email),
+          );
+        }
+        return null;
       },
     );
   }

@@ -40,4 +40,7 @@ class AppConstants {
   static const String routeTreatmentHurufBunyiMateri  = '/treatment-huruf-bunyi-materi';
   static const String routeTreatmentHurufBunyiSoal    = '/treatment-huruf-bunyi-soal';
   static const String routeTreatmentHurufBunyiSelesai = '/treatment-huruf-bunyi-selesai';
+
+  // — Auth —
+  static const String routeOtpVerification = '/otp-verification';
 }
