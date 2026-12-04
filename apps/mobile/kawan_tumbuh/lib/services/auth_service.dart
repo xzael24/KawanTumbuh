@@ -1,0 +1,191 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
+import '../core/api_config.dart';
+import '../models/auth_session.dart';
+import 'token_storage.dart';
+
+class AuthException implements Exception {
+  final String message;
+  const AuthException(this.message);
+  @override
+  String toString() => message;
+}
+
+class AuthService {
+  final http.Client _client;
+  final TokenStorage _storage;
+  final String _baseUrl;
+
+  AuthService({http.Client? client, TokenStorage? storage, String? baseUrl})
+      : _client = client ?? http.Client(),
+        _storage = storage ?? TokenStorage(),
+        _baseUrl = baseUrl ?? ApiConfig.baseUrl;
+
+  Uri _uri(String path) => Uri.parse('$_baseUrl$path');
+
+  // ── session helpers ────────────────────────────────────────────────
+
+  Future<bool> hasToken() async => (await _storage.readRefresh()) != null;
+
+  Future<String?> readAccess() => _storage.readAccess();
+
+  Future<String?> readRefresh() => _storage.readRefresh();
+
+  Future<AuthSession> persistSession(AuthSession session) async {
+    await _storage.save(session);
+    return session;
+  }
+
+  // ── endpoints ──────────────────────────────────────────────────────
+
+  Future<AuthSession> register({
+    required String username,
+    required String email,
+    required String password,
+    required bool termsAccepted,
+  }) async {
+    final body = await _post('/auth/register', {
+      'username': username,
+      'email': email,
+      'password': password,
+      'termsAccepted': termsAccepted,
+    });
+    return persistSession(AuthSession.fromJson(body));
+  }
+
+  Future<AuthSession> login({
+    required String email,
+    required String password,
+  }) async {
+    final body = await _post('/auth/login', {'email': email, 'password': password});
+    return persistSession(AuthSession.fromJson(body));
+  }
+
+  Future<AuthSession> refresh() async {
+    final refreshToken = await _storage.readRefresh();
+    if (refreshToken == null) {
+      throw const AuthException('Tidak ada sesi aktif');
+    }
+    final body = await _post('/auth/refresh', {'refreshToken': refreshToken});
+    return persistSession(AuthSession.fromJson(body));
+  }
+
+  Future<AuthSession> socialLogin({
+    required String provider,
+    required String idToken,
+  }) async {
+    final body = await _post('/auth/social', {'provider': provider, 'idToken': idToken});
+    return persistSession(AuthSession.fromJson(body));
+  }
+
+  Future<AuthSession> facebookCodeLogin({required String code}) async {
+    final body = await _post('/auth/social', {'provider': 'facebook', 'code': code});
+    return persistSession(AuthSession.fromJson(body));
+  }
+
+  Future<Map<String, dynamic>> sendOtp({required String email}) async {
+    return await _post('/auth/send-otp', {'email': email});
+  }
+
+  Future<AuthSession> verifyOtp({required String email, required String code}) async {
+    final body = await _post('/auth/verify-otp', {'email': email, 'code': code});
+    if (body['success'] != true) {
+      throw AuthException(body['message'] as String? ?? 'Kode OTP salah');
+    }
+    final session = body['session'] as Map<String, dynamic>?;
+    if (session == null) throw const AuthException('Sesi tidak valid');
+    return persistSession(AuthSession.fromJson(session));
+  }
+
+  Future<AuthUser> me() async {
+    final body = await _authedRequest('GET', '/auth/me');
+    return AuthUser.fromJson(body);
+  }
+
+  Future<void> logout() async {
+    final refreshToken = await _storage.readRefresh();
+    try {
+      if (refreshToken != null) {
+        await _post('/auth/logout', {'refreshToken': refreshToken});
+      }
+    } catch (_) {
+      // best-effort: tetap hapus token lokal
+    }
+    await _storage.clear();
+  }
+
+  // ── internals ──────────────────────────────────────────────────────
+
+  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) async {
+    final http.Response res;
+    try {
+      res = await _client
+          .post(
+            _uri(path),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode(body),
+          )
+          .timeout(const Duration(seconds: 15));
+    } on Exception {
+      throw const AuthException('Tidak dapat terhubung ke server');
+    }
+    if (res.statusCode >= 200 && res.statusCode < 300) {
+      return _decode(res.body);
+    }
+    throw AuthException(_messageFrom(res));
+  }
+
+  /// Request ber-token; jika 401 -> refresh sekali -> ulangi sekali.
+  Future<Map<String, dynamic>> _authedRequest(String method, String path) async {
+    final first = await _sendAuthed(method, path);
+    if (first.statusCode != 401) {
+      if (first.statusCode >= 200 && first.statusCode < 300) return _decode(first.body);
+      throw AuthException(_messageFrom(first));
+    }
+    // 401 -> coba refresh sekali
+    try {
+      await refresh();
+    } catch (_) {
+      await _storage.clear();
+      throw const AuthException('Sesi berakhir, silakan login lagi');
+    }
+    final retry = await _sendAuthed(method, path);
+    if (retry.statusCode >= 200 && retry.statusCode < 300) return _decode(retry.body);
+    throw AuthException(_messageFrom(retry));
+  }
+
+  Future<http.Response> _sendAuthed(String method, String path) async {
+    final access = await _storage.readAccess();
+    final headers = {
+      'Content-Type': 'application/json',
+      if (access != null) 'Authorization': 'Bearer $access',
+    };
+    try {
+      final req = http.Request(method, _uri(path))..headers.addAll(headers);
+      final streamed = await _client.send(req).timeout(const Duration(seconds: 15));
+      return await http.Response.fromStream(streamed);
+    } on Exception {
+      throw const AuthException('Tidak dapat terhubung ke server');
+    }
+  }
+
+  Map<String, dynamic> _decode(String body) {
+    if (body.isEmpty) return <String, dynamic>{};
+    final decoded = jsonDecode(body);
+    if (decoded is Map<String, dynamic>) return decoded;
+    return {'data': decoded};
+  }
+
+  String _messageFrom(http.Response res) {
+    try {
+      final decoded = jsonDecode(res.body);
+      if (decoded is Map<String, dynamic>) {
+        final msg = decoded['message'];
+        if (msg is String && msg.isNotEmpty) return msg;
+        if (msg is List && msg.isNotEmpty) return msg.map((e) => e.toString()).join('\n');
+      }
+    } catch (_) {}
+    return 'Terjadi kesalahan (${res.statusCode})';
+  }
+}

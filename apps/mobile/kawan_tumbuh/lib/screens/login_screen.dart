@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/auth_store.dart';
+import '../services/auth_service.dart';
+import '../services/social_auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -9,36 +12,64 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final TextEditingController _usernameController = TextEditingController();
-  final TextEditingController _emailController = TextEditingController();
-  final TextEditingController _passwordController = TextEditingController();
-
+  final _formKey = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  bool _loading = false;
   bool _obscurePassword = true;
 
   @override
   void dispose() {
-    _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
 
-  void _onLogin() {
-    // TODO: implementasi logika login
-    // Navigasi ke Add Profile setelah login berhasil
-    Navigator.of(context).pushReplacementNamed('/add-profile');
+  String? _validateEmail(String? value) {
+    if (value == null || value.isEmpty) return 'Email wajib diisi';
+    final emailRegex = RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$');
+    if (!emailRegex.hasMatch(value)) return 'Format email tidak valid';
+    return null;
   }
 
-  void _onForgotPassword() {
-    Navigator.of(context).pushNamed('/forgot-password');
+  Future<void> _onLogin() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _loading = true);
+    try {
+      await authStore.login(email: _emailController.text.trim(), password: _passwordController.text.trim());
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed('/home');
+    } on AuthException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tidak dapat terhubung ke server')));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
-  void _onGoogleSignIn() {
-    // TODO: implementasi Google Sign In
-  }
-
-  void _onFacebookSignIn() {
-    // TODO: implementasi Facebook Sign In
+  Future<void> _onSocial(String provider) async {
+    setState(() => _loading = true);
+    try {
+      final svc = SocialAuthService();
+      String idToken;
+      if (provider == 'google') {
+        idToken = await svc.signInWithGoogle();
+        await authStore.socialLogin(provider: provider, idToken: idToken);
+      } else {
+        // facebook: ambil code dari WebView, lalu facebookLogin (backend tukar code→token)
+        idToken = await svc.signInWithFacebook(context);
+        await authStore.facebookLogin(code: idToken);
+      }
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed('/home');
+    } on AuthException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Tidak dapat terhubung ke server')));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -50,162 +81,139 @@ class _LoginScreenState extends State<LoginScreen> {
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── Logo ─────────────────────────────────────────────────
-              _KawanTumbuhLogo(),
+          child: Form(
+            key: _formKey,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // ── Logo ─────────────────────────────────────────────────
+                _KawanTumbuhLogo(),
 
-              const SizedBox(height: 32),
+                const SizedBox(height: 32),
 
-              // ── Judul ─────────────────────────────────────────────────
-              Text(
-                'Masuk',
-                style: GoogleFonts.quicksand(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFF1A1A1A),
+                // ── Judul ─────────────────────────────────────────────────
+                Text(
+                  'Masuk',
+                  style: GoogleFonts.quicksand(
+                    fontSize: 28,
+                    fontWeight: FontWeight.w700,
+                    color: const Color(0xFF1A1A1A),
+                  ),
                 ),
-              ),
 
-              const SizedBox(height: 24),
+                const SizedBox(height: 24),
 
-              // ── Username ──────────────────────────────────────────────
-              _FieldLabel(text: 'Username'),
-              const SizedBox(height: 6),
-              _InputField(
-                controller: _usernameController,
-                hint: 'Masukan username',
-              ),
+                // ── Email ─────────────────────────────────────────────────
+                _FieldLabel(text: 'Email'),
+                const SizedBox(height: 6),
+                _InputField(
+                  controller: _emailController,
+                  hint: 'Masukkan email',
+                  keyboardType: TextInputType.emailAddress,
+                  validator: _validateEmail,
+                ),
 
-              const SizedBox(height: 16),
+                const SizedBox(height: 16),
 
-              // ── Email ─────────────────────────────────────────────────
-              _FieldLabel(text: 'Email'),
-              const SizedBox(height: 6),
-              _InputField(
-                controller: _emailController,
-                hint: 'Masukkan email',
-                keyboardType: TextInputType.emailAddress,
-              ),
+                // ── Password ─────────────────────────────────────────────────
+                _FieldLabel(text: 'Password'),
+                const SizedBox(height: 6),
+                _PasswordField(
+                  controller: _passwordController,
+                  obscure: _obscurePassword,
+                  onToggle: () {
+                    setState(() => _obscurePassword = !_obscurePassword);
+                  },
+                ),
 
-              const SizedBox(height: 16),
+                const SizedBox(height: 24),
 
-              // ── Password ──────────────────────────────────────────────
-              _FieldLabel(text: 'Password'),
-              const SizedBox(height: 6),
-              _PasswordField(
-                controller: _passwordController,
-                obscure: _obscurePassword,
-                onToggle: () {
-                  setState(() => _obscurePassword = !_obscurePassword);
-                },
-              ),
+                // ── Tombol Masuk ────────────────────────────────────────────
+                SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: ElevatedButton(
+                    onPressed: _loading ? null : _onLogin,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF5F8F8A),
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: _loading
+                        ? const CircularProgressIndicator(color: Colors.white)
+                        : Text(
+                            'Masuk',
+                            style: GoogleFonts.quicksand(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                  ),
+                ),
 
-              // ── Lupa Password ─────────────────────────────────────────
-              Align(
-                alignment: Alignment.centerRight,
-                child: GestureDetector(
-                  onTap: _onForgotPassword,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      'lupa password?',
+                const SizedBox(height: 20),
+
+                // ── Divider Atau ────────────────────────────────────────────
+                _OrDivider(),
+
+                const SizedBox(height: 16),
+
+                // ── Lanjutkan dengan Google ───────────────────────────────
+                _SocialButton(
+                  label: 'Lanjutkan dengan Google',
+                  onTap: () => _onSocial('google'),
+                  isFacebook: false,
+                ),
+
+                const SizedBox(height: 12),
+
+                // ── Lanjutkan dengan Facebook ─────────────────────────────
+                _SocialButton(
+                  label: 'Lanjutkan dengan Facebook',
+                  onTap: () => _onSocial('facebook'),
+                  isFacebook: true,
+                ),
+
+                const SizedBox(height: 32),
+
+                // ── Link ke Register ──────────────────────────────────────
+                Center(
+                  child: Text.rich(
+                    TextSpan(
+                      text: 'Belum mempunyai akun? ',
                       style: GoogleFonts.quicksand(
-                        fontSize: 13,
+                        fontSize: 14,
                         color: const Color(0xFF4A4A4A),
                       ),
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 24),
-
-              // ── Tombol Masuk ──────────────────────────────────────────
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  onPressed: _onLogin,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF5F8F8A),
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: Text(
-                    'Masuk',
-                    style: GoogleFonts.quicksand(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ),
-
-              const SizedBox(height: 20),
-
-              // ── Divider Atau ──────────────────────────────────────────
-              _OrDivider(),
-
-              const SizedBox(height: 16),
-
-              // ── Lanjutkan dengan Google ───────────────────────────────
-              _SocialButton(
-                label: 'Lanjutkan dengan Google',
-                onTap: _onGoogleSignIn,
-                isFacebook: false,
-              ),
-
-              const SizedBox(height: 12),
-
-              // ── Lanjutkan dengan Facebook ─────────────────────────────
-              _SocialButton(
-                label: 'Lanjutkan dengan Facebook',
-                onTap: _onFacebookSignIn,
-                isFacebook: true,
-              ),
-
-              const SizedBox(height: 32),
-
-              // ── Link ke Register ──────────────────────────────────────
-              Center(
-                child: Text.rich(
-                  TextSpan(
-                    text: 'Belum mempunyai akun? ',
-                    style: GoogleFonts.quicksand(
-                      fontSize: 14,
-                      color: const Color(0xFF4A4A4A),
-                    ),
-                    children: [
-                      WidgetSpan(
-                        alignment: PlaceholderAlignment.baseline,
-                        baseline: TextBaseline.alphabetic,
-                        child: GestureDetector(
-                          onTap: () {
-                            Navigator.of(context)
-                                .pushReplacementNamed('/register');
-                          },
-                          child: Text(
-                            'Daftar',
-                            style: GoogleFonts.quicksand(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: const Color(0xFF5F8F8A),
-                              decoration: TextDecoration.underline,
-                              decorationColor: const Color(0xFF5F8F8A),
+                      children: [
+                        WidgetSpan(
+                          alignment: PlaceholderAlignment.baseline,
+                          baseline: TextBaseline.alphabetic,
+                          child: GestureDetector(
+                            onTap: () {
+                              Navigator.of(context).pushReplacementNamed('/register');
+                            },
+                            child: Text(
+                              'Daftar',
+                              style: GoogleFonts.quicksand(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: const Color(0xFF5F8F8A),
+                                decoration: TextDecoration.underline,
+                                decorationColor: const Color(0xFF5F8F8A),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -271,16 +279,18 @@ class _InputField extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
   final TextInputType keyboardType;
+  final String? Function(String?)? validator;
 
   const _InputField({
     required this.controller,
     required this.hint,
     this.keyboardType = TextInputType.text,
+    this.validator,
   });
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
       style: GoogleFonts.quicksand(fontSize: 14),
@@ -305,6 +315,7 @@ class _InputField extends StatelessWidget {
           borderSide: const BorderSide(color: Color(0xFF5F8F8A), width: 1.5),
         ),
       ),
+      validator: validator,
     );
   }
 }
@@ -325,7 +336,7 @@ class _PasswordField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextField(
+    return TextFormField(
       controller: controller,
       obscureText: obscure,
       style: GoogleFonts.quicksand(fontSize: 14),
@@ -417,7 +428,11 @@ class _SocialButton extends StatelessWidget {
                     width: 22,
                     height: 22,
                   )
-                : _GoogleIcon(),
+                : Image.asset(
+                    'assets/images/google_color.png',
+                    width: 22,
+                    height: 22,
+                  ),
             const SizedBox(width: 12),
             Text(
               label,
@@ -430,18 +445,6 @@ class _SocialButton extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-// Google icon dari asset PNG
-class _GoogleIcon extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return Image.asset(
-      'assets/images/google_color.png',
-      width: 22,
-      height: 22,
     );
   }
 }

@@ -4,4 +4,7 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+
+    <!-- Backend dev masih http:// (bukan https), Android 9+ memblokir cleartext secara default. -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

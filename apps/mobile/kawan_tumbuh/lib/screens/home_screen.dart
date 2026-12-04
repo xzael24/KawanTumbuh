@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../models/notification_model.dart';
 import '../helpers/notification_data.dart';
 import '../widgets/chatbot_overlay.dart';
+import '../services/auth_store.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -115,7 +116,7 @@ class _HomeScreenState extends State<HomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Halo, Mellisa!',
+              'Halo, ${authStore.session?.user.username ?? 'Kak'}!',
               style: GoogleFonts.quicksand(
                 fontSize: 24,
                 fontWeight: FontWeight.w700,
