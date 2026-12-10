@@ -310,9 +310,15 @@ class _OtpVerificationForRegisterScreenState extends State<OtpVerificationForReg
       );
       return;
     }
-    authStore.verifyOtp(email: widget.email, code: otp).then((session) {
-      widget.onVerified?.call();
-      Navigator.of(context).pushNamedAndRemoveUntil('/home', (route) => false);
+    authStore.verifyOtp(email: widget.email, code: otp).then((session) async {
+      if (widget.onVerified != null) {
+        widget.onVerified!.call();
+      } else {
+        final route = await authStore.routeAfterLogin();
+        if (context.mounted) {
+          Navigator.of(context).pushNamedAndRemoveUntil(route, (route) => false);
+        }
+      }
     }).catchError((e) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.toString().replaceFirst('AuthException: ', ''))),

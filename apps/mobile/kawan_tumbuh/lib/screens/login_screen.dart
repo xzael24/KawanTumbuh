@@ -38,7 +38,9 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await authStore.login(email: _emailController.text.trim(), password: _passwordController.text.trim());
       if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed('/home');
+      final route = await authStore.routeAfterLogin();
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed(route);
     } on AuthException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     } catch (_) {
@@ -62,7 +64,9 @@ class _LoginScreenState extends State<LoginScreen> {
         await authStore.facebookLogin(code: idToken);
       }
       if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed('/home');
+      final route = await authStore.routeAfterLogin();
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed(route);
     } on AuthException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     } catch (_) {
