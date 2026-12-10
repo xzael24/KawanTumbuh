@@ -103,11 +103,72 @@ class AuthService {
     return AuthUser.fromJson(body);
   }
 
+  Future<void> updateChild({
+    required String childId,
+    String? name,
+    String? gender,
+    DateTime? dateOfBirth,
+  }) async {
+    final body = <String, dynamic>{};
+    if (name != null) body['name'] = name;
+    if (gender != null) body['gender'] = gender;
+    if (dateOfBirth != null) body['dateOfBirth'] = dateOfBirth.toIso8601String();
+    await _authedRequest('PATCH', '/children/$childId', body: body);
+  }
+
+  Future<void> createChild({
+    required String name,
+    required String gender,
+    required DateTime dateOfBirth,
+    String? photoPath,
+  }) async {
+    await _authedRequest('POST', '/children', body: {
+      'name': name,
+      'gender': gender,
+      'dateOfBirth': dateOfBirth.toIso8601String(),
+      if (photoPath != null) 'photo': photoPath,
+    });
+  }
+
+  Future<List<Map<String, dynamic>>> getChildren() async {
+    try {
+      final access = await _storage.readAccess();
+      final headers = {
+        'Content-Type': 'application/json',
+        if (access != null) 'Authorization': 'Bearer $access',
+      };
+      final res = await _client
+          .get(_uri('/children'), headers: headers)
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        if (decoded is List) {
+          return decoded.map((e) => e as Map<String, dynamic>).toList();
+        }
+      }
+      return [];
+    } catch (_) {
+      return [];
+    }
+  }
+
   Future<bool> hasChildren() async {
     try {
-      final body = await _authedRequest('GET', '/children');
-      final data = body['data'];
-      if (data is List) return data.isNotEmpty;
+      final access = await _storage.readAccess();
+      final headers = {
+        'Content-Type': 'application/json',
+        if (access != null) 'Authorization': 'Bearer $access',
+      };
+      final res = await _client
+          .get(_uri('/children'), headers: headers)
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        if (decoded is List) return decoded.isNotEmpty;
+        if (decoded is Map && decoded['data'] is List) {
+          return (decoded['data'] as List).isNotEmpty;
+        }
+      }
       return false;
     } catch (_) {
       return false;
@@ -148,8 +209,8 @@ class AuthService {
   }
 
   /// Request ber-token; jika 401 -> refresh sekali -> ulangi sekali.
-  Future<Map<String, dynamic>> _authedRequest(String method, String path) async {
-    final first = await _sendAuthed(method, path);
+  Future<Map<String, dynamic>> _authedRequest(String method, String path, {Map<String, dynamic>? body}) async {
+    final first = await _sendAuthed(method, path, body: body);
     if (first.statusCode != 401) {
       if (first.statusCode >= 200 && first.statusCode < 300) return _decode(first.body);
       throw AuthException(_messageFrom(first));
@@ -161,19 +222,21 @@ class AuthService {
       await _storage.clear();
       throw const AuthException('Sesi berakhir, silakan login lagi');
     }
-    final retry = await _sendAuthed(method, path);
+    final retry = await _sendAuthed(method, path, body: body);
     if (retry.statusCode >= 200 && retry.statusCode < 300) return _decode(retry.body);
     throw AuthException(_messageFrom(retry));
   }
 
-  Future<http.Response> _sendAuthed(String method, String path) async {
+  Future<http.Response> _sendAuthed(String method, String path, {Map<String, dynamic>? body}) async {
     final access = await _storage.readAccess();
     final headers = {
       'Content-Type': 'application/json',
       if (access != null) 'Authorization': 'Bearer $access',
     };
     try {
-      final req = http.Request(method, _uri(path))..headers.addAll(headers);
+      final req = http.Request(method, _uri(path))
+        ..headers.addAll(headers);
+      if (body != null) req.body = jsonEncode(body);
       final streamed = await _client.send(req).timeout(const Duration(seconds: 15));
       return await http.Response.fromStream(streamed);
     } on Exception {

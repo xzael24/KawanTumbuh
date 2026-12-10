@@ -11,8 +11,25 @@ class ProfilScreen extends StatefulWidget {
 }
 
 class _ProfilScreenState extends State<ProfilScreen> {
-  // Indeks tab aktif — tab Profil (index 3) selalu aktif di layar ini
   final int _selectedIndex = 3;
+  List<Map<String, dynamic>> _children = [];
+  bool _loadingChildren = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadChildren();
+  }
+
+  Future<void> _loadChildren() async {
+    final children = await authStore.getChildren();
+    if (mounted) {
+      setState(() {
+        _children = children;
+        _loadingChildren = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -141,6 +158,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   // ── KARTU ORANG TUA ───────────────────────────────────────────────────
   Widget _buildOrangTuaCard() {
+    final user = authStore.session?.user;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -156,7 +174,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
       ),
       child: Row(
         children: [
-          // Avatar orang tua (placeholder rekayasa)
           Container(
             width: 56,
             height: 56,
@@ -164,23 +181,15 @@ class _ProfilScreenState extends State<ProfilScreen> {
               color: const Color(0xFFD4EBE9),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: const Icon(
-                  Icons.person_rounded,
-                  size: 32,
-                  color: Color(0xFF5F8F8A),
-                ),
-            ),
+            child: const Icon(Icons.person_rounded, size: 32, color: Color(0xFF5F8F8A)),
           ),
           const SizedBox(width: 14),
-          // Info orang tua
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Andri Pratama',
+                  user?.username ?? '-',
                   style: GoogleFonts.quicksand(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -190,41 +199,33 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 const SizedBox(height: 3),
                 Row(
                   children: [
-                    const Icon(
-                      Icons.email_outlined,
-                      size: 13,
-                      color: Color(0xFF888888),
-                    ),
+                    const Icon(Icons.email_outlined, size: 13, color: Color(0xFF888888)),
                     const SizedBox(width: 4),
-                    Text(
-                      'Andripratama@Gmail.Com',
-                      style: GoogleFonts.quicksand(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: const Color(0xFF888888),
+                    Expanded(
+                      child: Text(
+                        user?.email ?? '-',
+                        style: GoogleFonts.quicksand(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: const Color(0xFF888888),
+                        ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 6),
-                // Badge role
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                   decoration: BoxDecoration(
                     color: const Color(0xFFEEF7F6),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: const Color(0xFF5F8F8A).withValues(alpha: 0.3),
-                    ),
+                    border: Border.all(color: const Color(0xFF5F8F8A).withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.people_alt_outlined,
-                        size: 12,
-                        color: Color(0xFF5F8F8A),
-                      ),
+                      const Icon(Icons.people_alt_outlined, size: 12, color: Color(0xFF5F8F8A)),
                       const SizedBox(width: 4),
                       Text(
                         'Orang Tua/Wali',
@@ -247,6 +248,41 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
   // ── KARTU ANAK ────────────────────────────────────────────────────────
   Widget _buildAnakCard() {
+    if (_loadingChildren) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_children.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Center(
+          child: Text(
+            'Belum ada profil anak',
+            style: GoogleFonts.quicksand(fontSize: 13, color: const Color(0xFF888888)),
+          ),
+        ),
+      );
+    }
+
+    final anak = _children.first;
+    final namaAnak = anak['name'] as String? ?? '-';
+    final gender = anak['gender'] as String? ?? '-';
+    final genderLabel = gender == 'male' ? 'Laki-laki' : 'Perempuan';
+    final dobStr = anak['dateOfBirth'] as String?;
+    String umurLabel = '';
+    if (dobStr != null) {
+      final dob = DateTime.tryParse(dobStr);
+      if (dob != null) {
+        final umur = DateTime.now().difference(dob).inDays ~/ 365;
+        umurLabel = '$umur Tahun · $genderLabel';
+      }
+    } else {
+      umurLabel = genderLabel;
+    }
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -262,7 +298,6 @@ class _ProfilScreenState extends State<ProfilScreen> {
       ),
       child: Row(
         children: [
-          // Avatar anak (placeholder rekayasa)
           Container(
             width: 56,
             height: 56,
@@ -270,23 +305,15 @@ class _ProfilScreenState extends State<ProfilScreen> {
               color: const Color(0xFFFFE4E4),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: const Icon(
-                  Icons.face_rounded,
-                  size: 32,
-                  color: Color(0xFFF28B6E),
-              ),
-            ),
+            child: const Icon(Icons.face_rounded, size: 32, color: Color(0xFFF28B6E)),
           ),
           const SizedBox(width: 14),
-          // Info anak
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Aca Azzahra',
+                  namaAnak,
                   style: GoogleFonts.quicksand(
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -295,7 +322,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '8 Tahun · Perempuan',
+                  umurLabel,
                   style: GoogleFonts.quicksand(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
@@ -303,24 +330,17 @@ class _ProfilScreenState extends State<ProfilScreen> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                // Badge role anak
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                   decoration: BoxDecoration(
                     color: const Color(0xFFFFF0EF),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: const Color(0xFFF28B6E).withValues(alpha: 0.3),
-                    ),
+                    border: Border.all(color: const Color(0xFFF28B6E).withValues(alpha: 0.3)),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.star_rounded,
-                        size: 12,
-                        color: Color(0xFFF28B6E),
-                      ),
+                      const Icon(Icons.star_rounded, size: 12, color: Color(0xFFF28B6E)),
                       const SizedBox(width: 4),
                       Text(
                         'Anak',
@@ -336,7 +356,206 @@ class _ProfilScreenState extends State<ProfilScreen> {
               ],
             ),
           ),
+          // Tombol edit
+          GestureDetector(
+            onTap: () => _showEditAnakSheet(anak),
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: const Color(0xFFF5F0E8),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.edit_rounded, size: 18, color: Color(0xFF5F8F8A)),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  // ── EDIT ANAK BOTTOM SHEET ────────────────────────────────────────────
+  void _showEditAnakSheet(Map<String, dynamic> anak) {
+    final childId = anak['id'] as String;
+    final nameCtrl = TextEditingController(text: anak['name'] as String? ?? '');
+    String selectedGender = anak['gender'] as String? ?? 'male';
+    DateTime? selectedDob;
+    final dobStr = anak['dateOfBirth'] as String?;
+    if (dobStr != null) selectedDob = DateTime.tryParse(dobStr);
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return Padding(
+              padding: EdgeInsets.only(
+                left: 24,
+                right: 24,
+                top: 24,
+                bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Handle bar
+                  Center(
+                    child: Container(
+                      width: 40, height: 4,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDDDDDD),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Text('Edit Profil Anak',
+                    style: GoogleFonts.quicksand(fontSize: 18, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 20),
+
+                  // Nama
+                  Text('Nama Anak', style: GoogleFonts.quicksand(fontSize: 13, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: nameCtrl,
+                    style: GoogleFonts.quicksand(fontSize: 14),
+                    decoration: InputDecoration(
+                      hintText: 'Nama anak',
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFFDDDDDD))),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFFDDDDDD))),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10),
+                        borderSide: const BorderSide(color: Color(0xFF5F8F8A), width: 1.5)),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Gender
+                  Text('Jenis Kelamin', style: GoogleFonts.quicksand(fontSize: 13, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      _genderChip('male', 'Laki-laki', selectedGender, (v) => setSheetState(() => selectedGender = v)),
+                      const SizedBox(width: 10),
+                      _genderChip('female', 'Perempuan', selectedGender, (v) => setSheetState(() => selectedGender = v)),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+
+                  // Tanggal lahir
+                  Text('Tanggal Lahir', style: GoogleFonts.quicksand(fontSize: 13, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 6),
+                  GestureDetector(
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: ctx,
+                        initialDate: selectedDob ?? DateTime(2015),
+                        firstDate: DateTime(2000),
+                        lastDate: DateTime.now(),
+                      );
+                      if (picked != null) setSheetState(() => selectedDob = picked);
+                    },
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: const Color(0xFFDDDDDD)),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.calendar_today_outlined, size: 16, color: Color(0xFF888888)),
+                          const SizedBox(width: 8),
+                          Text(
+                            selectedDob != null
+                              ? '${selectedDob!.day}/${selectedDob!.month}/${selectedDob!.year}'
+                              : 'Pilih tanggal lahir',
+                            style: GoogleFonts.quicksand(fontSize: 14,
+                              color: selectedDob != null ? const Color(0xFF1A1A1A) : const Color(0xFFBBBBBB)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+
+                  // Tombol simpan
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        try {
+                          await authStore.updateChild(
+                            childId: childId,
+                            name: nameCtrl.text.trim(),
+                            gender: selectedGender,
+                            dateOfBirth: selectedDob,
+                          );
+                          await _loadChildren();
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text('Profil anak berhasil diperbarui',
+                                  style: GoogleFonts.quicksand(fontWeight: FontWeight.w600)),
+                                backgroundColor: const Color(0xFF5F8F8A),
+                                behavior: SnackBarBehavior.floating,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Gagal: $e'), backgroundColor: Colors.red),
+                            );
+                          }
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF5F8F8A),
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                        elevation: 0,
+                      ),
+                      child: Text('Simpan', style: GoogleFonts.quicksand(fontSize: 15, fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _genderChip(String value, String label, String selected, Function(String) onTap) {
+    final isSelected = value == selected;
+    return GestureDetector(
+      onTap: () => onTap(value),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+        decoration: BoxDecoration(
+          color: isSelected ? const Color(0xFF5F8F8A) : Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: isSelected ? const Color(0xFF5F8F8A) : const Color(0xFFDDDDDD)),
+        ),
+        child: Text(label,
+          style: GoogleFonts.quicksand(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: isSelected ? Colors.white : const Color(0xFF888888),
+          )),
       ),
     );
   }

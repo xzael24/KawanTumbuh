@@ -105,6 +105,38 @@ class AuthStore extends ChangeNotifier {
     }
   }
 
+  Future<void> updateChild({
+    required String childId,
+    String? name,
+    String? gender,
+    DateTime? dateOfBirth,
+  }) async {
+    await _service.updateChild(
+      childId: childId,
+      name: name,
+      gender: gender,
+      dateOfBirth: dateOfBirth,
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getChildren() async {
+    return await _service.getChildren();
+  }
+
+  Future<void> createChild({
+    required String name,
+    required String gender,
+    required DateTime dateOfBirth,
+    String? photoPath,
+  }) async {
+    await _service.createChild(
+      name: name,
+      gender: gender,
+      dateOfBirth: dateOfBirth,
+      photoPath: photoPath,
+    );
+  }
+
   Future<String> routeAfterLogin() async {
     final hasChildren = await _service.hasChildren();
     return hasChildren ? '/home' : '/add-profile';
