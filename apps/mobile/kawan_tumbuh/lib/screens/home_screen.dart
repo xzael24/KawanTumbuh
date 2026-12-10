@@ -112,27 +112,30 @@ class _HomeScreenState extends State<HomeScreen> {
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Halo, ${authStore.session?.user.username ?? 'Kak'}!',
-              style: GoogleFonts.quicksand(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: const Color(0xFF1A1A1A),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Halo, ${authStore.session?.user.username ?? 'Kak'}!',
+                style: GoogleFonts.quicksand(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF1A1A1A),
+                ),
+                overflow: TextOverflow.ellipsis,
               ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              'Yuk, Temani Tumbuh Kembang Anak',
-              style: GoogleFonts.quicksand(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: const Color(0xFF888888),
+              const SizedBox(height: 2),
+              Text(
+                'Yuk, Temani Tumbuh Kembang Anak',
+                style: GoogleFonts.quicksand(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: const Color(0xFF888888),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         // ── Icon Notifikasi dengan Badge ──────────────────────────
         GestureDetector(

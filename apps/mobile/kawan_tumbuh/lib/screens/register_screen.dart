@@ -98,7 +98,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         await authStore.facebookLogin(code: idToken);
       }
       if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed('/home');
+      final route = await authStore.routeAfterLogin();
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed(route);
     } on AuthException catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
     } catch (_) {

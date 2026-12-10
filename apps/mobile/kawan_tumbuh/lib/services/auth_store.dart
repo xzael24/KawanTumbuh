@@ -105,6 +105,11 @@ class AuthStore extends ChangeNotifier {
     }
   }
 
+  Future<String> routeAfterLogin() async {
+    final hasChildren = await _service.hasChildren();
+    return hasChildren ? '/home' : '/add-profile';
+  }
+
   Future<Map<String, dynamic>> sendOtp({required String email}) async {
     return await _service.sendOtp(email: email);
   }

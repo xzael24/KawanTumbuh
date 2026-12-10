@@ -103,6 +103,17 @@ class AuthService {
     return AuthUser.fromJson(body);
   }
 
+  Future<bool> hasChildren() async {
+    try {
+      final body = await _authedRequest('GET', '/children');
+      final data = body['data'];
+      if (data is List) return data.isNotEmpty;
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> logout() async {
     final refreshToken = await _storage.readRefresh();
     try {

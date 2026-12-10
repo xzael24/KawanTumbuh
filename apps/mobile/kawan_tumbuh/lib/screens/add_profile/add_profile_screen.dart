@@ -36,7 +36,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
     if (_step > 0) {
       setState(() => _step--);
     } else {
-      Navigator.of(context).pop();
+      Navigator.of(context).pushReplacementNamed('/login');
     }
   }
 
