@@ -184,6 +184,7 @@ export class AuthService {
     const verified = await this.verifySocialToken(provider, token);
     const providerUserId = verified.providerUserId;
     const emailFromVerify = verified.email?.trim().toLowerCase() ?? null;
+    const nameFromVerify = verified.name?.trim() ?? null;
 
     let account = await this.socialAccountsRepository.findOne({
       where: {
@@ -209,7 +210,7 @@ export class AuthService {
 
     if (!user) {
       user = await this.usersService.create({
-        username: dto.username?.trim() || this.buildUsername(email),
+        username: dto.username?.trim() || nameFromVerify || this.buildUsername(email),
         email,
         password: randomToken(24),
         termsAccepted: true,
@@ -246,7 +247,7 @@ export class AuthService {
   private async verifySocialToken(
     provider: SocialProvider,
     token: string,
-  ): Promise<{ providerUserId: string; email?: string }> {
+  ): Promise<{ providerUserId: string; email?: string; name?: string }> {
     try {
       if (provider === SocialProvider.GOOGLE) {
         const clientId = process.env.GOOGLE_CLIENT_ID;
@@ -255,10 +256,10 @@ export class AuthService {
           `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(token)}`,
         );
         if (!res.ok) throw new UnauthorizedException('Token sosial tidak valid');
-        const info = (await res.json()) as { aud?: string; sub?: string; email?: string };
+        const info = (await res.json()) as { aud?: string; sub?: string; email?: string; name?: string };
         if (info.aud !== clientId) throw new UnauthorizedException('Token sosial tidak valid');
         if (!info.sub) throw new UnauthorizedException('Token sosial tidak valid');
-        return { providerUserId: info.sub, email: info.email };
+        return { providerUserId: info.sub, email: info.email, name: info.name };
       }
 
       if (provider === SocialProvider.FACEBOOK) {
