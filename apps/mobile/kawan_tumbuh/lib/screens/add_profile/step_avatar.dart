@@ -206,7 +206,7 @@ class _StepAvatarState extends State<StepAvatar> {
                       ),
                       SizedBox(height: r.h(10)),
                       Text('Ketuk untuk memilih foto atau avatar',
-                        style: AppTextStyles.inter(r.sp(12), FontWeight.w400, AppColors.textGray)),
+                        style: AppTextStyles.inter(r.sp(12), FontWeight.w400, AppColors.textMuted)),
                     ],
                   ),
                 ),
