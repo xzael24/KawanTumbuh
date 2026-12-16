@@ -88,6 +88,34 @@ class AuthService {
     return await _post('/auth/send-otp', {'email': email});
   }
 
+  /// Kirim OTP reset password ke email
+  Future<void> forgotPassword({required String email}) async {
+    await _post('/auth/forgot-password', {'email': email});
+  }
+
+  /// Verifikasi kode reset — backend langsung minta email + code + newPassword sekaligus
+  /// Kita simpan email & code dulu, kirim bareng newPassword di resetPassword()
+  Future<void> verifyForgotOtp({required String email, required String code}) async {
+    // Hanya validasi format — backend verify dilakukan saat reset-password
+    // Cek apakah kode valid dengan hit verify-reset-code
+    final body = await _post('/auth/verify-reset-code', {'email': email, 'code': code});
+    if (body['valid'] == false) {
+      throw AuthException(body['message'] as String? ?? 'Kode OTP salah');
+    }
+  }
+
+  /// Reset password — backend butuh email + code + newPassword sekaligus
+  Future<void> resetPassword({required String resetToken, required String newPassword}) async {
+    // resetToken format: "email::code" — kita encode saat verifyForgotOtp
+    final parts = resetToken.split('::');
+    if (parts.length != 2) throw const AuthException('Token tidak valid');
+    await _post('/auth/reset-password', {
+      'email': parts[0],
+      'code': parts[1],
+      'newPassword': newPassword,
+    });
+  }
+
   Future<AuthSession> verifyOtp({required String email, required String code}) async {
     final body = await _post('/auth/verify-otp', {'email': email, 'code': code});
     if (body['success'] != true) {
@@ -126,7 +154,7 @@ class AuthService {
       'name': name,
       'gender': gender,
       'dateOfBirth': dateOfBirth.toIso8601String(),
-      if (photoPath != null) 'photo': photoPath,
+      'photo': photoPath,
     });
   }
 
