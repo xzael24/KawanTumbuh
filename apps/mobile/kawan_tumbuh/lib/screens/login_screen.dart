@@ -13,6 +13,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
+  final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _loading = false;
@@ -20,6 +21,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
+    _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -107,6 +109,18 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 const SizedBox(height: 24),
 
+                // ── Username ──────────────────────────────────────────────
+                _FieldLabel(text: 'Username'),
+                const SizedBox(height: 6),
+                _InputField(
+                  controller: _usernameController,
+                  hint: 'Masukan username',
+                  validator: (v) =>
+                      (v == null || v.isEmpty) ? 'Username wajib diisi' : null,
+                ),
+
+                const SizedBox(height: 16),
+
                 // ── Email ─────────────────────────────────────────────────
                 _FieldLabel(text: 'Email'),
                 const SizedBox(height: 6),
@@ -119,20 +133,38 @@ class _LoginScreenState extends State<LoginScreen> {
 
                 const SizedBox(height: 16),
 
-                // ── Password ─────────────────────────────────────────────────
+                // ── Password ──────────────────────────────────────────────
                 _FieldLabel(text: 'Password'),
                 const SizedBox(height: 6),
                 _PasswordField(
                   controller: _passwordController,
                   obscure: _obscurePassword,
-                  onToggle: () {
-                    setState(() => _obscurePassword = !_obscurePassword);
-                  },
+                  onToggle: () =>
+                      setState(() => _obscurePassword = !_obscurePassword),
                 ),
 
-                const SizedBox(height: 24),
+                // ── Lupa password ──────────────────────────────────────────
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: GestureDetector(
+                    onTap: () => Navigator.of(context)
+                        .pushNamed('/forgot-password'),
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        'lupa password?',
+                        style: GoogleFonts.quicksand(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF4A4A4A),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
 
                 // ── Tombol Masuk ────────────────────────────────────────────
+                const SizedBox(height: 20),
                 SizedBox(
                   width: double.infinity,
                   height: 50,

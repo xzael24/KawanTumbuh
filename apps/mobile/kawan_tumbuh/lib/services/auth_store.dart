@@ -146,6 +146,20 @@ class AuthStore extends ChangeNotifier {
     return await _service.sendOtp(email: email);
   }
 
+  Future<void> forgotPassword({required String email}) async {
+    await _service.forgotPassword(email: email);
+  }
+
+  Future<String> verifyForgotOtp({required String email, required String code}) async {
+    await _service.verifyForgotOtp(email: email, code: code);
+    // Encode email+code sebagai token sederhana untuk dikirim ke resetPassword
+    return '$email::$code';
+  }
+
+  Future<void> resetPassword({required String resetToken, required String newPassword}) async {
+    await _service.resetPassword(resetToken: resetToken, newPassword: newPassword);
+  }
+
   Future<void> verifyOtp({required String email, required String code}) async {
     _isLoading = true;
     notifyListeners();
