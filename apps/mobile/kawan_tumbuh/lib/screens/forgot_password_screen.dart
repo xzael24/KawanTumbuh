@@ -17,6 +17,7 @@ class ForgotPasswordScreen extends StatefulWidget {
 
 class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final TextEditingController _emailController = TextEditingController();
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -24,7 +25,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  void _onKirim() {
+  Future<void> _onKirim() async {
     final email = _emailController.text.trim();
     if (email.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -32,11 +33,24 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       );
       return;
     }
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ForgotPasswordOtpScreen(email: email),
-      ),
-    );
+    setState(() => _loading = true);
+    try {
+      await authStore.forgotPassword(email: email);
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ForgotPasswordOtpScreen(email: email),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('AuthException: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -85,7 +99,9 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               const SizedBox(height: 40),
               _EmailField(controller: _emailController),
               const SizedBox(height: 16),
-              _PrimaryButton(label: 'Kirim', onPressed: _onKirim),
+              _loading
+                  ? const Center(child: CircularProgressIndicator(color: Color(0xFF5F8F8A)))
+                  : _PrimaryButton(label: 'Kirim', onPressed: _onKirim),
             ],
           ),
         ),
@@ -114,15 +130,12 @@ class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
       List.generate(_otpLength, (_) => TextEditingController());
   final List<FocusNode> _focusNodes =
       List.generate(_otpLength, (_) => FocusNode());
+  bool _loading = false;
 
   @override
   void dispose() {
-    for (final c in _controllers) {
-      c.dispose();
-    }
-    for (final f in _focusNodes) {
-      f.dispose();
-    }
+    for (final c in _controllers) { c.dispose(); }
+    for (final f in _focusNodes) { f.dispose(); }
     super.dispose();
   }
 
@@ -134,7 +147,7 @@ class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
     }
   }
 
-  void _onVerifikasi() {
+  Future<void> _onVerifikasi() async {
     final otp = _controllers.map((c) => c.text).join();
     if (otp.length < _otpLength) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -142,17 +155,44 @@ class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
       );
       return;
     }
-    // TODO: implementasi verifikasi OTP ke backend
-    Navigator.of(context).push(
-      MaterialPageRoute(builder: (_) => const ResetPasswordScreen()),
-    );
+    setState(() => _loading = true);
+    try {
+      final resetToken = await authStore.verifyForgotOtp(
+        email: widget.email,
+        code: otp,
+      );
+      if (!mounted) return;
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => ResetPasswordScreen(resetToken: resetToken),
+        ),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('AuthException: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
-  void _onKirimUlang() {
-    // TODO: implementasi kirim ulang OTP ke backend
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Kode verifikasi telah dikirim ulang.')),
-    );
+  Future<void> _onKirimUlang() async {
+    try {
+      await authStore.forgotPassword(email: widget.email);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Kode verifikasi telah dikirim ulang.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('AuthException: ', ''))),
+        );
+      }
+    }
   }
 
   @override
@@ -215,10 +255,12 @@ class _ForgotPasswordOtpScreenState extends State<ForgotPasswordOtpScreen> {
                 ),
               ),
               const SizedBox(height: 40),
-              _PrimaryButton(
-                label: 'Verifikasi Sekarang',
-                onPressed: _onVerifikasi,
-              ),
+              _loading
+                  ? const Center(child: CircularProgressIndicator(color: Color(0xFF5F8F8A)))
+                  : _PrimaryButton(
+                      label: 'Verifikasi Sekarang',
+                      onPressed: _onVerifikasi,
+                    ),
               const SizedBox(height: 16),
               Center(
                 child: Text.rich(
@@ -315,11 +357,11 @@ class _OtpVerificationForRegisterScreenState extends State<OtpVerificationForReg
         widget.onVerified!.call();
       } else {
         final route = await authStore.routeAfterLogin();
-        if (context.mounted) {
-          Navigator.of(context).pushNamedAndRemoveUntil(route, (route) => false);
-        }
+        if (!mounted) return;
+        Navigator.of(context).pushNamedAndRemoveUntil(route, (route) => false);
       }
     }).catchError((e) {
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.toString().replaceFirst('AuthException: ', ''))),
       );
@@ -452,7 +494,8 @@ class _OtpVerificationForRegisterScreenState extends State<OtpVerificationForReg
 // Step 3: Reset Password (input password baru)
 // ─────────────────────────────────────────────────────────────────────────────
 class ResetPasswordScreen extends StatefulWidget {
-  const ResetPasswordScreen({super.key});
+  final String resetToken;
+  const ResetPasswordScreen({super.key, required this.resetToken});
 
   @override
   State<ResetPasswordScreen> createState() => _ResetPasswordScreenState();
@@ -464,6 +507,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
+  bool _loading = false;
 
   @override
   void dispose() {
@@ -472,7 +516,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     super.dispose();
   }
 
-  void _onKirim() {
+  Future<void> _onKirim() async {
     final password = _passwordController.text;
     final confirm = _confirmController.text;
 
@@ -482,16 +526,38 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       );
       return;
     }
+    if (password.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password minimal 6 karakter.')),
+      );
+      return;
+    }
     if (password != confirm) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Password tidak cocok.')),
       );
       return;
     }
-    // TODO: implementasi reset password ke backend
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => const ResetPasswordSuccessScreen()),
-    );
+
+    setState(() => _loading = true);
+    try {
+      await authStore.resetPassword(
+        resetToken: widget.resetToken,
+        newPassword: password,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const ResetPasswordSuccessScreen()),
+      );
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(e.toString().replaceFirst('AuthException: ', ''))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
   }
 
   @override
@@ -546,7 +612,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     setState(() => _obscureConfirm = !_obscureConfirm),
               ),
               const SizedBox(height: 40),
-              _PrimaryButton(label: 'Kirim', onPressed: _onKirim),
+              _loading
+                  ? const Center(child: CircularProgressIndicator(color: Color(0xFF5F8F8A)))
+                  : _PrimaryButton(label: 'Kirim', onPressed: _onKirim),
             ],
           ),
         ),

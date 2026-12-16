@@ -28,7 +28,7 @@ export class EmailService {
   async sendOtpEmail(email: string, code: string): Promise<boolean> {
     const transporter = this.transporter;
     if (!transporter) {
-      // fallback: still return success (dev mode returns code directly anyway)
+      this.logger.warn(`[DEV] OTP for ${email}: ${code}`);
       return true;
     }
 
@@ -53,6 +53,41 @@ export class EmailService {
       return true;
     } catch (e) {
       this.logger.error(`Failed to send OTP email to ${email}: ${e instanceof Error ? e.message : String(e)}`);
+      throw e;
+    }
+  }
+
+  async sendResetPasswordEmail(email: string, code: string): Promise<boolean> {
+    const transporter = this.transporter;
+    if (!transporter) {
+      this.logger.warn(`[DEV] Reset password code for ${email}: ${code}`);
+      return true;
+    }
+
+    try {
+      await transporter.sendMail({
+        from: `"Kawan Tumbuh" <${process.env.SMTP_FROM ?? 'no-reply@kawantumbuh.id'}>`,
+        to: email,
+        subject: 'Kode Reset Password — Kawan Tumbuh',
+        html: `
+          <div style="font-family: sans-serif; max-width: 480px; margin: 0 auto;">
+            <h2>Reset Password</h2>
+            <p>Hai,</p>
+            <p>Kami menerima permintaan reset password untuk akun Anda.</p>
+            <p>Gunakan kode berikut untuk membuat password baru:</p>
+            <div style="font-size: 32px; font-weight: bold; letter-spacing: 8px;
+                        text-align: center; margin: 24px 0; color: #5F8F8A;">
+              ${code}
+            </div>
+            <p>Kode ini berlaku selama <strong>10 menit</strong>.</p>
+            <p>Jika Anda tidak meminta reset password, abaikan email ini — 
+               password Anda tidak akan berubah.</p>
+          </div>
+        `,
+      });
+      return true;
+    } catch (e) {
+      this.logger.error(`Failed to send reset email to ${email}: ${e instanceof Error ? e.message : String(e)}`);
       throw e;
     }
   }

@@ -378,6 +378,9 @@ export class AuthService {
       message,
     };
 
+    // Kirim email reset password
+    await this.emailService.sendResetPasswordEmail(email, code);
+
     // Hanya untuk kebutuhan development/testing. Jangan dikembalikan di production.
     if (process.env.NODE_ENV !== 'production') {
       response.resetCode = code;
