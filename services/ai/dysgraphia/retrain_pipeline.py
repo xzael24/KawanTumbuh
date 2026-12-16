@@ -14,6 +14,7 @@ from sklearn.metrics import (
     accuracy_score,
     classification_report,
     f1_score,
+    make_scorer,
     roc_auc_score,
 )
 from sklearn.model_selection import GroupKFold, GroupShuffleSplit, RandomizedSearchCV
@@ -106,6 +107,8 @@ def retrain(rows: list[dict], feature_names: list[str]) -> None:
     X_train_s = scaler_eval.fit_transform(X_train)
     X_test_s = scaler_eval.transform(X_test)
 
+    TARGET_THRESHOLD = 0.60
+
     param_dist = {
         "n_estimators": [100, 150, 200, 300],
         "max_depth": [6, 8, 9, 12, None],
@@ -113,8 +116,11 @@ def retrain(rows: list[dict], feature_names: list[str]) -> None:
         "min_samples_leaf": [1, 2, 3],
         "max_features": ["sqrt", "log2"],
         "criterion": ["gini", "entropy"],
-        "class_weight": ["balanced"],
+        "class_weight": [{0: 1, 1: 3.0}],
     }
+
+    def f1_at_threshold(y_true, y_prob) -> float:
+        return float(f1_score(y_true, (y_prob >= TARGET_THRESHOLD).astype(int)))
 
     cv = GroupKFold(n_splits=5)
     search = RandomizedSearchCV(
@@ -122,16 +128,16 @@ def retrain(rows: list[dict], feature_names: list[str]) -> None:
         param_distributions=param_dist,
         n_iter=25,
         cv=cv,
-        scoring="f1",
+        scoring=make_scorer(f1_at_threshold, response_method="predict_proba"),
         random_state=42,
         n_jobs=-1,
     )
     search.fit(X_train_s, y_train, groups=groups_train)
     best_params = search.best_params_
-    print(f"[TUNING] Best CV F1={search.best_score_:.4f}, params={best_params}")
+    print(f"[TUNING] Best CV F1@{TARGET_THRESHOLD}={search.best_score_:.4f}, params={best_params}")
 
     y_prob = search.best_estimator_.predict_proba(X_test_s)[:, 1]
-    threshold = find_best_threshold(y_test, y_prob)
+    threshold = TARGET_THRESHOLD
     y_pred = (y_prob >= threshold).astype(int)
 
     acc = accuracy_score(y_test, y_pred)
@@ -163,5 +169,18 @@ def retrain(rows: list[dict], feature_names: list[str]) -> None:
 
 
 if __name__ == "__main__":
-    extracted_rows, feat_names = extract_all_features()
+    if "--skip-extract" in sys.argv and FEATURES_CSV.exists():
+        with open(FEATURE_NAMES_JSON, "r", encoding="utf-8") as f:
+            feat_names = json.load(f)
+        with open(FEATURES_CSV, "r", encoding="utf-8") as f:
+            extracted_rows = [
+                {
+                    **{k: row[k] for k in ("filename", "label")},
+                    "target": int(row["target"]),
+                    **{col: float(row[col]) for col in feat_names},
+                }
+                for row in csv.DictReader(f)
+            ]
+    else:
+        extracted_rows, feat_names = extract_all_features()
     retrain(extracted_rows, feat_names)
