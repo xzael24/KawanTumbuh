@@ -1,8 +1,10 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/constants/app_assets.dart';
 import '../core/constants/app_colors.dart';
 import '../core/utils/responsive.dart';
+import '../services/auth_store.dart';
 
 // ─── Model data poin grafik ───────────────────────────────────────────────────
 class _DataPoin {
@@ -103,6 +105,10 @@ class _LaporanScreenState extends State<LaporanScreen>
   late final AnimationController _animController;
   late final Animation<double> _chartProgress;
 
+  // Data anak dari API
+  Map<String, dynamic>? _child;
+  bool _loadingChild = true;
+
   @override
   void initState() {
     super.initState();
@@ -114,8 +120,22 @@ class _LaporanScreenState extends State<LaporanScreen>
       parent: _animController,
       curve: Curves.easeInOut,
     );
-    // Mulai animasi begitu halaman terbuka
     _animController.forward();
+    _loadChild();
+  }
+
+  Future<void> _loadChild() async {
+    try {
+      final children = await authStore.getChildren();
+      if (mounted) {
+        setState(() {
+          _child = children.isNotEmpty ? children.first : null;
+          _loadingChild = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingChild = false);
+    }
   }
 
   @override
@@ -174,7 +194,9 @@ class _LaporanScreenState extends State<LaporanScreen>
               SizedBox(height: r.h(16)),
 
               // ── Kartu profil anak ────────────────────────────────
-              _ProfilAnakCard(r: r),
+              _loadingChild
+                  ? const Center(child: CircularProgressIndicator())
+                  : _ProfilAnakCard(r: r, child: _child),
 
               SizedBox(height: r.h(24)),
 
@@ -216,11 +238,45 @@ class _LaporanScreenState extends State<LaporanScreen>
 
 // ─── Kartu profil anak ────────────────────────────────────────────────────────
 class _ProfilAnakCard extends StatelessWidget {
-  const _ProfilAnakCard({required this.r});
+  const _ProfilAnakCard({required this.r, required this.child});
   final Responsive r;
+  final Map<String, dynamic>? child;
 
   @override
   Widget build(BuildContext context) {
+    final namaAnak = child?['name'] as String? ?? 'Nama Anak';
+    final photo = child?['photo'] as String?;
+    final gender = child?['gender'] as String? ?? '';
+
+    // Tentukan avatar default berdasarkan gender
+    final defaultAvatar = gender == 'female'
+        ? AppAssets.avatarGirl
+        : AppAssets.avatarBoy;
+
+    Widget avatarWidget;
+    if (photo != null && photo.isNotEmpty) {
+      // Kalau path file lokal
+      if (photo.startsWith('/') || photo.startsWith('file')) {
+        avatarWidget = Image.file(
+          File(photo),
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => Image.asset(defaultAvatar, fit: BoxFit.cover),
+        );
+      } else if (photo.startsWith('assets/')) {
+        avatarWidget = Image.asset(photo, fit: BoxFit.cover);
+      } else {
+        avatarWidget = Image.asset(defaultAvatar, fit: BoxFit.cover);
+      }
+    } else {
+      avatarWidget = Image.asset(defaultAvatar, fit: BoxFit.cover,
+        errorBuilder: (ctx, e, s) => Icon(
+          Icons.person,
+          size: r.sp(36),
+          color: const Color(0xFF9E9EB8),
+        ),
+      );
+    }
+
     return Container(
       padding: EdgeInsets.all(r.w(16)),
       decoration: BoxDecoration(
@@ -242,15 +298,7 @@ class _ProfilAnakCard extends StatelessWidget {
               ),
             ),
             clipBehavior: Clip.hardEdge,
-            child: Image.asset(
-              AppAssets.avatarGirl,
-              fit: BoxFit.cover,
-              errorBuilder: (ctx, e, s) => Icon(
-                Icons.person,
-                size: r.sp(36),
-                color: const Color(0xFF9E9EB8),
-              ),
-            ),
+            child: avatarWidget,
           ),
           SizedBox(width: r.w(14)),
           Expanded(
@@ -258,7 +306,7 @@ class _ProfilAnakCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Aca Azzahra',
+                  namaAnak,
                   style: GoogleFonts.inter(
                     fontSize: r.sp(16),
                     fontWeight: FontWeight.w700,

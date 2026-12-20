@@ -128,12 +128,14 @@ class AuthStore extends ChangeNotifier {
     required String gender,
     required DateTime dateOfBirth,
     String? photoPath,
+    String? parentPin,
   }) async {
     await _service.createChild(
       name: name,
       gender: gender,
       dateOfBirth: dateOfBirth,
       photoPath: photoPath,
+      parentPin: parentPin,
     );
   }
 

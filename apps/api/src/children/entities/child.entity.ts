@@ -36,6 +36,9 @@ export class Child {
   @Column({ type: 'varchar', length: 500, nullable: true })
   photo: string | null;
 
+  @Column({ name: 'parent_pin', type: 'varchar', length: 4, nullable: true })
+  parentPin: string | null;
+
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
 

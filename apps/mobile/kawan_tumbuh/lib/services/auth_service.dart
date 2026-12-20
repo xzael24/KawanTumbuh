@@ -149,12 +149,14 @@ class AuthService {
     required String gender,
     required DateTime dateOfBirth,
     String? photoPath,
+    String? parentPin,
   }) async {
     await _authedRequest('POST', '/children', body: {
       'name': name,
       'gender': gender,
       'dateOfBirth': dateOfBirth.toIso8601String(),
       'photo': photoPath,
+      if (parentPin != null) 'parentPin': parentPin,
     });
   }
 

@@ -3,6 +3,7 @@ import 'step_name.dart';
 import 'step_gender.dart';
 import 'step_date_of_birth.dart';
 import 'step_avatar.dart';
+import 'step_pin.dart';
 import '../../services/auth_service.dart';
 import '../../services/auth_store.dart';
 
@@ -14,10 +15,12 @@ class _ProfileData {
   String gender = ''; // 'laki-laki' | 'perempuan'
   DateTime? dateOfBirth;
   String? photoPath;
+  String? parentPin;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Entry point — koordinator 3 langkah (nama → gender → tanggal lahir → avatar)
+// Entry point — koordinator 5 langkah:
+// nama → gender → tanggal lahir → avatar → PIN orang tua
 // ─────────────────────────────────────────────────────────────────────────────
 class AddProfileScreen extends StatefulWidget {
   const AddProfileScreen({super.key});
@@ -28,10 +31,10 @@ class AddProfileScreen extends StatefulWidget {
 
 class _AddProfileScreenState extends State<AddProfileScreen> {
   final _data = _ProfileData();
-  int _step = 0; // 0-based (0..3)
+  int _step = 0; // 0-based (0..4)
 
   void _nextStep() {
-    if (_step < 3) setState(() => _step++);
+    if (_step < 4) setState(() => _step++);
   }
 
   void _prevStep() {
@@ -51,6 +54,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
         gender: genderApi,
         dateOfBirth: _data.dateOfBirth ?? DateTime.now(),
         photoPath: _data.photoPath,
+        parentPin: _data.parentPin,
       );
     } catch (e) {
       errorMsg = e.toString();
@@ -66,7 +70,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
           duration: const Duration(seconds: 5),
         ),
       );
-      return; // jangan navigasi kalau gagal
+      return;
     }
 
     Navigator.of(context).pushReplacementNamed('/loading-profile');
@@ -78,7 +82,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
         return StepName(
           initialValue: _data.name,
           step: 0,
-          totalSteps: 4,
+          totalSteps: 5,
           onBack: _prevStep,
           onNext: (name) { _data.name = name; _nextStep(); },
         );
@@ -86,7 +90,7 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
         return StepGender(
           initialValue: _data.gender,
           step: 1,
-          totalSteps: 4,
+          totalSteps: 5,
           onBack: _prevStep,
           onNext: (gender) { _data.gender = gender; _nextStep(); },
         );
@@ -94,16 +98,23 @@ class _AddProfileScreenState extends State<AddProfileScreen> {
         return StepDateOfBirth(
           initialValue: _data.dateOfBirth,
           step: 2,
-          totalSteps: 4,
+          totalSteps: 5,
           onBack: _prevStep,
           onNext: (dob) { _data.dateOfBirth = dob; _nextStep(); },
         );
       case 3:
         return StepAvatar(
           step: 3,
-          totalSteps: 4,
+          totalSteps: 5,
           onBack: _prevStep,
-          onFinish: (path) async { _data.photoPath = path; await _finish(); },
+          onFinish: (path) { _data.photoPath = path; _nextStep(); },
+        );
+      case 4:
+        return StepPin(
+          step: 4,
+          totalSteps: 5,
+          onBack: _prevStep,
+          onFinish: (pin) async { _data.parentPin = pin; await _finish(); },
         );
       default:
         return const SizedBox.shrink();

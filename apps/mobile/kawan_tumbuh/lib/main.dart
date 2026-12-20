@@ -27,6 +27,7 @@ import 'screens/hasil_kuesioner_screen.dart';
 import 'screens/profil_screen.dart';
 import 'screens/notification_screen.dart';
 import 'screens/laporan_screen.dart';
+import 'screens/pin_verifikasi_screen.dart';
 import 'screens/chatbot_screen.dart';
 import 'screens/treatment_huruf_bunyi_materi_screen.dart';
 import 'screens/treatment_huruf_bunyi_soal_screen.dart';
@@ -89,7 +90,8 @@ class KawanTumbuhApp extends StatelessWidget {
         AppConstants.routeHasilKuesioner:                 (context) => const HasilKuesionerScreen(),
         AppConstants.routeProfil:                         (context) => const ProfilScreen(),
         AppConstants.routeNotifikasi:                     (context) => const NotificationScreen(),
-        AppConstants.routeLaporan:                        (context) => const LaporanScreen(),
+        AppConstants.routeLaporan:                        (context) => const PinVerifikasiScreen(),
+        '/laporan-screen':                                (context) => const LaporanScreen(),
         AppConstants.routeChatbot:                        (context) => const ChatbotScreen(),
         AppConstants.routeTreatmentHurufBunyiMateri:  (context) => const TreatmentHurufBunyiMateriScreen(),
         AppConstants.routeTreatmentHurufBunyiSoal:    (context) => const TreatmentHurufBunyiSoalScreen(),
