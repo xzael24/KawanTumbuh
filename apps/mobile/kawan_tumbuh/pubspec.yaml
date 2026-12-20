@@ -73,6 +73,9 @@ flutter:
   uses-material-design: true
 
   assets:
+    - assets/audio/alfabet/
+    - assets/audio/bener.mp3
+    - assets/audio/salah.mp3
     - assets/images/logo_kawantumbuh.png
     - assets/images/ob1_illustration.png
     - assets/images/google_color.png
