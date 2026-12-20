@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_store.dart';
+import '../core/constants/app_constants.dart';
 import '../widgets/chatbot_overlay.dart';
 
 class ProfilScreen extends StatefulWidget {
@@ -58,16 +59,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 _buildMenuButton(
                   label: 'Riwayat Aktivitas',
                   onTap: () {
-                    // TODO: navigasi ke riwayat aktivitas
                     _showComingSoon('Riwayat Aktivitas segera hadir!');
-                  },
-                ),
-                const SizedBox(height: 10),
-                _buildMenuButton(
-                  label: 'Tentang Aplikasi',
-                  onTap: () {
-                    // TODO: navigasi ke tentang aplikasi
-                    _showComingSoon('Tentang Aplikasi segera hadir!');
                   },
                 ),
                 const SizedBox(height: 32),
@@ -113,10 +105,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
         ),
         // Tombol settings
         GestureDetector(
-          onTap: () {
-            // TODO: navigasi ke halaman pengaturan
-            _showComingSoon('Pengaturan segera hadir!');
-          },
+          onTap: () => Navigator.pushNamed(context, AppConstants.routePengaturan),
           child: Container(
             width: 36,
             height: 36,
