@@ -35,6 +35,7 @@ class AppConstants {
   static const String routeNotifikasi                  = '/notifikasi';
   static const String routeLaporan                     = '/laporan';
   static const String routeChatbot                     = '/chatbot';
+  static const String routePengaturan                  = '/pengaturan';
 
   // — Treatment: Huruf dan Bunyi (Disleksia Sesi 1) —
   static const String routeTreatmentHurufBunyiMateri  = '/treatment-huruf-bunyi-materi';
