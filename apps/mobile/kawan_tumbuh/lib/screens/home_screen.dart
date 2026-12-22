@@ -203,12 +203,19 @@ class _HomeScreenState extends State<HomeScreen> {
 
   // ── HERO BANNER ───────────────────────────────────────────────────────
   Widget _buildHeroBanner() {
+    final hour = DateTime.now().hour;
+    // Siang: 06:00 – 17:59 | Malam: 18:00 – 05:59
+    final isSiang = hour >= 6 && hour < 18;
+    final bannerAsset = isSiang
+        ? 'assets/images/banner_hero_siang.png'
+        : 'assets/images/banner_hero_malam.png';
+
     return Stack(
       children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(16),
           child: Image.asset(
-            'assets/images/banner_hero.png',
+            bannerAsset,
             width: double.infinity,
             height: 180,
             fit: BoxFit.cover,
@@ -217,10 +224,12 @@ class _HomeScreenState extends State<HomeScreen> {
               height: 180,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
-                gradient: const LinearGradient(
+                gradient: LinearGradient(
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
-                  colors: [Color(0xFF4A6FA5), Color(0xFF2D4E8A)],
+                  colors: isSiang
+                      ? [const Color(0xFF87CEEB), const Color(0xFFFFD700)]
+                      : [const Color(0xFF1A1A2E), const Color(0xFF16213E)],
                 ),
               ),
             ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/constants/app_assets.dart';
+import '../services/chatbot_service.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PUBLIC API — satu panggilan dari mana saja:
@@ -77,18 +78,8 @@ class _ChatbotSheetState extends State<_ChatbotSheet>
     '🎯 Tips belajar anak',
   ];
 
-  static const _answers = {
-    '🌱 Apa itu Disleksia?':
-        'Disleksia adalah kesulitan membaca yang memengaruhi kemampuan anak mengenali kata dan ejaan, meskipun kecerdasannya normal. Anak dengan disleksia bisa belajar dengan cara yang tepat! 📚',
-    '🔢 Apa itu Diskalkulia?':
-        'Diskalkulia adalah kesulitan memahami angka dan operasi matematika. Bukan karena anak malas — otaknya butuh pendekatan belajar yang berbeda. Kita bisa bantu! 🔢',
-    '✏️ Apa itu Disgrafia?':
-        'Disgrafia adalah kesulitan menulis tangan — hurufnya tidak rapi atau sulit mengekspresikan pikiran lewat tulisan. Dengan latihan dan dukungan, anak bisa berkembang! ✏️',
-    '📋 Cara mulai skrining':
-        'Kamu bisa mulai skrining lewat menu "Skrining" di halaman utama. Isi kuesioner singkat dan aku akan bantu analisis hasilnya bersama kamu! 🌟',
-    '🎯 Tips belajar anak':
-        'Tips ampuh: gunakan warna-warni saat belajar, bagi materi jadi bagian kecil, beri pujian setiap kemajuan kecil, dan istirahat teratur. Semangat! 💪',
-  };
+  final String _sessionId =
+      'overlay-${DateTime.now().millisecondsSinceEpoch ~/ 60000}';
 
   @override
   void initState() {
@@ -176,7 +167,7 @@ class _ChatbotSheetState extends State<_ChatbotSheet>
   }
 
   // ── Kirim pesan ──────────────────────────────────────────────────────
-  void _send(String text) {
+  Future<void> _send(String text) async {
     final t = text.trim();
     if (t.isEmpty) return;
     HapticFeedback.selectionClick();
@@ -186,16 +177,29 @@ class _ChatbotSheetState extends State<_ChatbotSheet>
       _isTyping = true;
     });
     _scrollToBottom();
-    Future.delayed(const Duration(milliseconds: 1200), () {
+
+    try {
+      final reply = await ChatbotService.instance.sendMessage(
+        message: t,
+        sessionId: _sessionId,
+      );
       if (!mounted) return;
-      final answer = _answers[t] ??
-          'Wah, pertanyaan bagus! 🌟 Untuk saat ini aku masih belajar menjawab itu. Coba tanya yang lain atau pilih dari saran di bawah ya!';
       setState(() {
         _isTyping = false;
-        _msgs.add(_Msg(text: answer, isUser: false));
+        _msgs.add(_Msg(text: reply, isUser: false));
       });
-      _scrollToBottom();
-    });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isTyping = false;
+        _msgs.add(_Msg(
+          text: 'Maaf, aku tidak bisa terhubung sekarang. Coba lagi ya! 🌱',
+          isUser: false,
+        ));
+      });
+    }
+
+    _scrollToBottom();
   }
 
   void _scrollToBottom() {
