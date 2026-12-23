@@ -13,13 +13,11 @@ class ChatbotService {
   static String get _baseUrl {
     if (_override.isNotEmpty) {
       final uri = Uri.parse(_override);
-      // Di Android emulator, 10.0.2.2 = localhost laptop
-      // Di device fisik dengan adb reverse, localhost juga jalan
-      final host = uri.host == 'localhost' ? '10.0.2.2' : uri.host;
-      return '${uri.scheme}://$host:8003';
+      // adb reverse sudah terpasang — pakai localhost langsung
+      return '${uri.scheme}://${uri.host}:8003';
     }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8003';
+      return 'http://localhost:8003';
     }
     return 'http://localhost:8003';
   }

@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../services/assessment_store.dart';
+import '../services/auth_store.dart';
 
 // ─────────────────────────────────────────────────────────────
 // Hasil Assessment Screen
@@ -10,8 +13,8 @@ import 'package:google_fonts/google_fonts.dart';
 
 // Model data untuk tiap hasil asesmen
 class _AssessmentResult {
-  final String label;       // "Aa", "123", icon
-  final bool isIconText;    // true = text label, false = IconData
+  final String label;
+  final bool isIconText;
   final IconData? icon;
   final Color iconBgColor;
   final String title;
@@ -19,8 +22,9 @@ class _AssessmentResult {
   final String badgeText;
   final Color badgeColor;
   final Color badgeTextColor;
-  final int scorePercent;   // 0–100
+  final int scorePercent;
   final String description;
+  final _DysgraphiaDetailData? dysgraphiaDetail;
 
   const _AssessmentResult({
     required this.label,
@@ -34,6 +38,25 @@ class _AssessmentResult {
     required this.badgeTextColor,
     required this.scorePercent,
     required this.description,
+    this.dysgraphiaDetail,
+  });
+}
+
+class _DysgraphiaDetailData {
+  final double probPotential;
+  final double probLow;
+  final int lineCount;
+  final double skewDegrees;
+  final double latencyMs;
+  final String? processedImageBase64;
+
+  const _DysgraphiaDetailData({
+    required this.probPotential,
+    required this.probLow,
+    required this.lineCount,
+    required this.skewDegrees,
+    required this.latencyMs,
+    this.processedImageBase64,
   });
 }
 
@@ -45,55 +68,127 @@ class HasilAssessmentScreen extends StatefulWidget {
 }
 
 class _HasilAssessmentScreenState extends State<HasilAssessmentScreen> {
-  // Index kartu yang sedang di-expand (-1 = tidak ada)
-  int _expandedIndex = 2; // default expand Disgrafia sesuai desain
+  int _expandedIndex = 2;
 
-  static const List<_AssessmentResult> _results = [
-    _AssessmentResult(
-      label: 'Aa',
-      isIconText: true,
-      iconBgColor: Color(0xFFF5C6B8),
-      title: 'Diseleksia',
-      subtitle: 'Membaca & Pemahaman Bahasa',
-      badgeText: 'Potensi Rendah',
-      badgeColor: Color(0xFFE8976A),
-      badgeTextColor: Colors.white,
-      scorePercent: 80,
-      description:
-          'Kemampuan membaca dan pemahaman bahasa anak berada dalam batas normal. Risiko atau potensi mengalami diseleksia sangat rendah.',
-    ),
-    _AssessmentResult(
-      label: '123',
-      isIconText: true,
-      iconBgColor: Color(0xFFF5C6B8),
-      title: 'Diskalkulia',
-      subtitle: 'Angka & Logika Matematika',
-      badgeText: 'Berpotensi',
-      badgeColor: Color(0xFF7CBF7C),
-      badgeTextColor: Colors.white,
-      scorePercent: 55,
-      description:
-          'Anak menunjukkan beberapa tanda kesulitan dalam memahami konsep angka dan logika matematika. Disarankan untuk pendampingan lebih lanjut.',
-    ),
-    _AssessmentResult(
-      label: '',
-      isIconText: false,
-      icon: Icons.edit_rounded,
-      iconBgColor: Color(0xFFF5C6B8),
-      title: 'Disgrafia',
-      subtitle: 'Menulis & Motorik Halus',
-      badgeText: 'Potensi Rendah',
-      badgeColor: Color(0xFFE8976A),
-      badgeTextColor: Colors.white,
-      scorePercent: 65,
-      description:
-          'Kemampuan motorik halus dan menulis anak berada dalam batas normal. Risiko atau potensi mengalami disgrafia sangat rendah.',
-    ),
-  ];
+  String _namaAnak = '-';
+  String _umurAnak = '';
+  bool _loadingAnak = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadAnak();
+  }
+
+  Future<void> _loadAnak() async {
+    try {
+      final children = await authStore.getChildren();
+      if (mounted && children.isNotEmpty) {
+        final anak = children.first;
+        final nama = anak['name'] as String? ?? '-';
+        final dobStr = anak['dateOfBirth'] as String?;
+        String umur = '';
+        if (dobStr != null) {
+          final dob = DateTime.tryParse(dobStr);
+          if (dob != null) {
+            umur = ' (${DateTime.now().difference(dob).inDays ~/ 365} Thn)';
+          }
+        }
+        setState(() {
+          _namaAnak = nama;
+          _umurAnak = umur;
+          _loadingAnak = false;
+        });
+      } else {
+        setState(() => _loadingAnak = false);
+      }
+    } catch (_) {
+      setState(() => _loadingAnak = false);
+    }
+  }
+
+  List<_AssessmentResult> get _results {
+    final dysgraphia = AssessmentStore.instance.dysgraphiaResult;
+
+    // Tentukan badge & skor disgrafia dari hasil AI
+    String dysgraphiaBadge = 'Belum Dianalisis';
+    Color dysgraphiaBadgeColor = const Color(0xFF9A9A9A);
+    int dysgraphiaScore = 0;
+    String dysgraphiaDesc = 'Hasil analisis disgrafia belum tersedia.';
+
+    if (dysgraphia != null) {
+      final persen = (dysgraphia.confidence * 100).round();
+      dysgraphiaScore = persen;
+      if (dysgraphia.isBerpotensi) {
+        dysgraphiaBadge = 'Berpotensi';
+        dysgraphiaBadgeColor = const Color(0xFFE8976A);
+        dysgraphiaDesc =
+            'Tulisan anak menunjukkan indikasi disgrafia dengan keyakinan $persen%. '
+            'Disarankan konsultasi lebih lanjut dengan ahli.';
+      } else {
+        dysgraphiaBadge = 'Potensi Rendah';
+        dysgraphiaBadgeColor = const Color(0xFF7CBF7C);
+        dysgraphiaDesc =
+            'Tulisan anak tidak menunjukkan indikasi signifikan disgrafia. '
+            'Tingkat keyakinan $persen%. Tetap pantau perkembangan motorik halus.';
+      }
+    }
+
+    return [
+      const _AssessmentResult(
+        label: 'Aa',
+        isIconText: true,
+        iconBgColor: Color(0xFFF5C6B8),
+        title: 'Diseleksia',
+        subtitle: 'Membaca & Pemahaman Bahasa',
+        badgeText: 'Potensi Rendah',
+        badgeColor: Color(0xFFE8976A),
+        badgeTextColor: Colors.white,
+        scorePercent: 80,
+        description:
+            'Kemampuan membaca dan pemahaman bahasa anak berada dalam batas normal. Risiko atau potensi mengalami diseleksia sangat rendah.',
+      ),
+      const _AssessmentResult(
+        label: '123',
+        isIconText: true,
+        iconBgColor: Color(0xFFF5C6B8),
+        title: 'Diskalkulia',
+        subtitle: 'Angka & Logika Matematika',
+        badgeText: 'Berpotensi',
+        badgeColor: Color(0xFF7CBF7C),
+        badgeTextColor: Colors.white,
+        scorePercent: 55,
+        description:
+            'Anak menunjukkan beberapa tanda kesulitan dalam memahami konsep angka dan logika matematika. Disarankan untuk pendampingan lebih lanjut.',
+      ),
+      _AssessmentResult(
+        label: '',
+        isIconText: false,
+        icon: Icons.edit_rounded,
+        iconBgColor: const Color(0xFFF5C6B8),
+        title: 'Disgrafia',
+        subtitle: 'Menulis & Motorik Halus',
+        badgeText: dysgraphiaBadge,
+        badgeColor: dysgraphiaBadgeColor,
+        badgeTextColor: Colors.white,
+        scorePercent: dysgraphiaScore,
+        description: dysgraphiaDesc,
+        dysgraphiaDetail: dysgraphia != null
+            ? _DysgraphiaDetailData(
+                probPotential: dysgraphia.probPotential,
+                probLow: dysgraphia.probLow,
+                lineCount: dysgraphia.lineCount,
+                skewDegrees: dysgraphia.skewDegrees,
+                latencyMs: dysgraphia.latencyMs,
+                processedImageBase64: dysgraphia.processedImageBase64,
+              )
+            : null,
+      ),
+    ];
+  }
 
   void _onLanjut() {
-    // Bersihkan sisa stack alur assessment agar tombol back dari Home
-    // langsung keluar aplikasi, bukan kembali ke layar assessment.
+    AssessmentStore.instance.reset();
     Navigator.of(context).pushNamedAndRemoveUntil(
       '/home',
       (route) => false,
@@ -166,7 +261,6 @@ class _HasilAssessmentScreenState extends State<HasilAssessmentScreen> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          // Dot online
                           Container(
                             width: 10,
                             height: 10,
@@ -176,14 +270,22 @@ class _HasilAssessmentScreenState extends State<HasilAssessmentScreen> {
                             ),
                           ),
                           const SizedBox(width: 10),
-                          Text(
-                            'Bima (7 Thn)',
-                            style: GoogleFonts.quicksand(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: const Color(0xFF1A1A1A),
-                            ),
-                          ),
+                          _loadingAnak
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: Color(0xFF5F8F8A)),
+                                )
+                              : Text(
+                                  '$_namaAnak$_umurAnak',
+                                  style: GoogleFonts.quicksand(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    color: const Color(0xFF1A1A1A),
+                                  ),
+                                ),
                         ],
                       ),
                     ),
@@ -411,7 +513,6 @@ class _ResultCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Divider
                     const Divider(
                       height: 1,
                       thickness: 1,
@@ -484,12 +585,88 @@ class _ResultCard extends StatelessWidget {
                         ),
                       ),
                     ),
+
+                    // Detail tambahan untuk disgrafia (dari AI)
+                    if (result.dysgraphiaDetail != null) ...[
+                      const SizedBox(height: 12),
+                      _DysgraphiaDetail(detail: result.dysgraphiaDetail!),
+                    ],
                   ],
                 ),
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ── Widget detail disgrafia dari AI ─────────────────────────
+
+class _DysgraphiaDetail extends StatelessWidget {
+  final _DysgraphiaDetailData detail;
+  const _DysgraphiaDetail({required this.detail});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (detail.processedImageBase64 != null) ...[
+          Text(
+            'Citra Hasil Analisis',
+            style: GoogleFonts.quicksand(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: const Color(0xFF1A1A1A),
+            ),
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: Image.memory(
+              base64Decode(detail.processedImageBase64!),
+              width: double.infinity,
+              fit: BoxFit.contain,
+              errorBuilder: (ctx, e, s) => const SizedBox.shrink(),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Kiri: Grayscale | Kanan: Binary',
+            style: GoogleFonts.quicksand(
+                fontSize: 10, color: const Color(0xFF9A9A9A)),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 12),
+        ],
+        _row('Probabilitas Berpotensi',
+            '${(detail.probPotential * 100).toStringAsFixed(1)}%'),
+        _row('Probabilitas Normal',
+            '${(detail.probLow * 100).toStringAsFixed(1)}%'),
+        _row('Jumlah Baris', '${detail.lineCount} baris'),
+        _row('Kemiringan', '${detail.skewDegrees.toStringAsFixed(1)}°'),
+        _row('Waktu Analisis', '${detail.latencyMs.toStringAsFixed(0)} ms'),
+      ],
+    );
+  }
+
+  Widget _row(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label,
+              style: GoogleFonts.quicksand(
+                  fontSize: 12, color: const Color(0xFF7A7A7A))),
+          Text(value,
+              style: GoogleFonts.quicksand(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF1A1A1A))),
+        ],
       ),
     );
   }
