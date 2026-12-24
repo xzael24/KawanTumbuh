@@ -24,7 +24,7 @@ class SocialAuthService {
   Future<String> signInWithGoogle() async {
     if (_googleWebClientId.isEmpty) {
       throw const AuthException(
-          'Login Google belum dikonfigurasi. Isi GOOGLE_SERVER_CLIENT_ID di .env.');
+          'Login Google belum dikonfigurasi. Jalankan flutter run dengan --dart-define=GOOGLE_SERVER_CLIENT_ID=<client-id-web>.');
     }
     try {
       await initializeGoogle();

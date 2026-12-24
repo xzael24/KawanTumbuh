@@ -1,13 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:kawan_tumbuh/models/auth_session.dart';
 import 'package:kawan_tumbuh/services/auth_service.dart';
+import 'token_storage.dart';
 
 class AuthStore extends ChangeNotifier {
   final AuthService _service;
-  AuthStore({AuthService? service}) : _service = service ?? AuthService();
+  final TokenStorage _storage;
+  AuthStore({AuthService? service, TokenStorage? storage})
+      : _service = service ?? AuthService(),
+        _storage = storage ?? TokenStorage();
 
   AuthSession? _session;
   bool _isLoading = false;
+
+  // ── Profil anak aktif ──────────────────────────────────────────────
+  String? _activeChildId;
+  String? get activeChildId => _activeChildId;
+
+  /// Ganti profil anak aktif dan simpan ke storage.
+  Future<void> setActiveChild(String childId) async {
+    _activeChildId = childId;
+    await _storage.writeActiveChild(childId);
+    notifyListeners();
+  }
+
+  /// Muat activeChildId dari storage (dipanggil saat bootstrap).
+  Future<void> _loadActiveChild() async {
+    _activeChildId = await _storage.readActiveChild();
+  }
 
   AuthSession? get session => _session;
   bool get isLoading => _isLoading;
@@ -30,6 +50,18 @@ class AuthStore extends ChangeNotifier {
         refreshToken: refresh ?? '',
         expiresIn: 1,
       );
+      await _loadActiveChild();
+      // Kalau belum ada activeChildId, ambil anak pertama dari API
+      if (_activeChildId == null) {
+        final children = await _service.getChildren();
+        if (children.isNotEmpty) {
+          final firstId = children.first['id'] as String?;
+          if (firstId != null) {
+            _activeChildId = firstId;
+            await _storage.writeActiveChild(firstId);
+          }
+        }
+      }
       return true;
     } catch (_) {
       _session = null;
@@ -119,6 +151,10 @@ class AuthStore extends ChangeNotifier {
     );
   }
 
+  Future<void> deleteChild({required String childId}) async {
+    await _service.deleteChild(childId: childId);
+  }
+
   Future<List<Map<String, dynamic>>> getChildren() async {
     return await _service.getChildren();
   }
@@ -137,6 +173,16 @@ class AuthStore extends ChangeNotifier {
       photoPath: photoPath,
       parentPin: parentPin,
     );
+    // Setelah buat anak baru, jadikan anak terakhir sebagai aktif
+    final children = await _service.getChildren();
+    if (children.isNotEmpty) {
+      final lastId = children.last['id'] as String?;
+      if (lastId != null) {
+        _activeChildId = lastId;
+        await _storage.writeActiveChild(lastId);
+        notifyListeners();
+      }
+    }
   }
 
   Future<String> routeAfterLogin() async {
@@ -186,6 +232,8 @@ class AuthStore extends ChangeNotifier {
       // best-effort
     }
     _session = null;
+    _activeChildId = null;
+    await _storage.clearActiveChild();
     notifyListeners();
   }
 }
