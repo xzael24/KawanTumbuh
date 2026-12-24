@@ -144,6 +144,10 @@ class AuthService {
     await _authedRequest('PATCH', '/children/$childId', body: body);
   }
 
+  Future<void> deleteChild({required String childId}) async {
+    await _authedRequest('DELETE', '/children/$childId');
+  }
+
   Future<void> createChild({
     required String name,
     required String gender,
