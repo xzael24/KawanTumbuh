@@ -358,17 +358,27 @@ class _ProfilScreenState extends State<ProfilScreen> {
               ],
             ),
           ),
-          // Tombol edit
+          // Tombol Lihat
           GestureDetector(
-            onTap: () => _showEditAnakSheet(anak),
+            onTap: () => Navigator.pushNamed(
+              context,
+              AppConstants.routeDetailProfilAnak,
+              arguments: anak,
+            ),
             child: Container(
-              width: 34,
-              height: 34,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(
-                color: const Color(0xFFF5F0E8),
-                borderRadius: BorderRadius.circular(10),
+                color: const Color(0xFF5F8F8A),
+                borderRadius: BorderRadius.circular(20),
               ),
-              child: const Icon(Icons.edit_rounded, size: 18, color: Color(0xFF5F8F8A)),
+              child: Text(
+                'Lihat',
+                style: GoogleFonts.quicksand(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ),
         ],

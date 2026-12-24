@@ -46,26 +46,54 @@ class _DaftarProfilAnakScreenState extends State<DaftarProfilAnakScreen> {
     return genderLabel;
   }
 
-  // ── Ganti profil aktif ────────────────────────────────────────────────
-  Future<void> _pilihAnak(Map<String, dynamic> anak) async {
-    final childId = anak['id'] as String;
-    await authStore.setActiveChild(childId);
-    setState(() {}); // rebuild agar badge aktif berpindah
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Profil "${anak['name']}" sekarang aktif',
-            style: GoogleFonts.quicksand(fontWeight: FontWeight.w600),
-          ),
-          backgroundColor: const Color(0xFF5F8F8A),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          duration: const Duration(seconds: 2),
+  // ── Popup konfirmasi pindah akun anak ───────────────────────────────
+  void _konfirmasiPindahAnak(Map<String, dynamic> anak) {
+    final nama = anak['name'] as String? ?? 'Anak';
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: Text(
+          'Pindah Akun Anak',
+          style: GoogleFonts.quicksand(fontWeight: FontWeight.w700),
         ),
-      );
-    }
+        content: Text(
+          'Yakin mau berpindah ke akun "$nama"?',
+          style: GoogleFonts.quicksand(
+              fontSize: 13, color: const Color(0xFF888888)),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(
+              'Batal',
+              style: GoogleFonts.quicksand(
+                  fontWeight: FontWeight.w600,
+                  color: const Color(0xFF888888)),
+            ),
+          ),
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              final childId = anak['id'] as String;
+              await authStore.setActiveChild(childId);
+              if (mounted) {
+                Navigator.pushReplacementNamed(
+                  context,
+                  AppConstants.routeProfil,
+                );
+              }
+            },
+            child: Text(
+              'Ya, Pindah',
+              style: GoogleFonts.quicksand(
+                  fontWeight: FontWeight.w700,
+                  color: const Color(0xFF5F8F8A)),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   // ── Dialog konfirmasi hapus ───────────────────────────────────────────
@@ -247,143 +275,120 @@ class _DaftarProfilAnakScreenState extends State<DaftarProfilAnakScreen> {
     final childId = anak['id'] as String? ?? '';
     final isActive = authStore.activeChildId == childId;
 
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: isActive
-            ? Border.all(color: const Color(0xFF5F8F8A), width: 2)
-            : null,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isActive ? 0.08 : 0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          // Avatar
-          Container(
-            width: 56,
-            height: 56,
-            decoration: BoxDecoration(
-              color: isMale ? const Color(0xFFD4EBE9) : const Color(0xFFFFE4E4),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: isMale
-                    ? const Color(0xFF5F8F8A).withValues(alpha: 0.4)
-                    : const Color(0xFFF28B6E).withValues(alpha: 0.4),
-                width: 2,
+    return GestureDetector(
+      onTap: () => _konfirmasiPindahAnak(anak),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: isActive
+              ? Border.all(color: const Color(0xFF5F8F8A), width: 2)
+              : null,
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: isActive ? 0.08 : 0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            // Avatar
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: isMale ? const Color(0xFFD4EBE9) : const Color(0xFFFFE4E4),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: isMale
+                      ? const Color(0xFF5F8F8A).withValues(alpha: 0.4)
+                      : const Color(0xFFF28B6E).withValues(alpha: 0.4),
+                  width: 2,
+                ),
+              ),
+              child: Icon(
+                isMale ? Icons.face_rounded : Icons.face_3_rounded,
+                size: 32,
+                color: isMale ? const Color(0xFF5F8F8A) : const Color(0xFFF28B6E),
               ),
             ),
-            child: Icon(
-              isMale ? Icons.face_rounded : Icons.face_3_rounded,
-              size: 32,
-              color: isMale ? const Color(0xFF5F8F8A) : const Color(0xFFF28B6E),
-            ),
-          ),
 
-          const SizedBox(width: 12),
+            const SizedBox(width: 12),
 
-          // Nama, umur, badge aktif
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        nama,
-                        style: GoogleFonts.quicksand(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: const Color(0xFF1A1A1A),
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    if (isActive) ...[
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF5F8F8A),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
+            // Nama, umur, badge aktif
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
                         child: Text(
-                          'Aktif',
+                          nama,
                           style: GoogleFonts.quicksand(
-                            fontSize: 10,
+                            fontSize: 14,
                             fontWeight: FontWeight.w700,
-                            color: Colors.white,
+                            color: const Color(0xFF1A1A1A),
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (isActive) ...[
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF5F8F8A),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            'Aktif',
+                            style: GoogleFonts.quicksand(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
-                  ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  umurLabel,
-                  style: GoogleFonts.quicksand(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w500,
-                    color: const Color(0xFF888888),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 3),
+                  Text(
+                    umurLabel,
+                    style: GoogleFonts.quicksand(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: const Color(0xFF888888),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
 
-          const SizedBox(width: 8),
+            const SizedBox(width: 8),
 
-          // Tombol Lihat
-          _actionButton(
-            label: 'Lihat',
-            color: const Color(0xFF5F8F8A),
-            textColor: Colors.white,
-            onTap: () async {
-              await Navigator.pushNamed(
-                context,
-                AppConstants.routeDetailProfilAnak,
-                arguments: anak,
-              );
-              _loadChildren();
-            },
-          ),
-
-          const SizedBox(width: 6),
-
-          // Tombol Pilih — hanya tampil jika bukan anak aktif
-          if (!isActive)
+            // Tombol Hapus
             _actionButton(
-              label: 'Pilih',
-              color: const Color(0xFFF28B6E),
-              textColor: Colors.white,
-              onTap: () => _pilihAnak(anak),
+              label: 'Hapus',
+              color: isActive
+                  ? const Color(0xFFEEEEEE)
+                  : const Color(0xFFFFCECD),
+              textColor: isActive
+                  ? const Color(0xFFBBBBBB)
+                  : const Color(0xFFD94040),
+              onTap: isActive ? null : () => _konfirmasiHapus(anak),
+              tooltip: isActive
+                  ? 'Tidak bisa menghapus profil yang sedang aktif'
+                  : null,
             ),
-
-          if (!isActive) const SizedBox(width: 6),
-
-          // Tombol Hapus — disabled jika anak ini sedang aktif
-          _actionButton(
-            label: 'Hapus',
-            color: isActive
-                ? const Color(0xFFEEEEEE)
-                : const Color(0xFFFFCECD),
-            textColor: isActive
-                ? const Color(0xFFBBBBBB)
-                : const Color(0xFFD94040),
-            onTap: isActive ? null : () => _konfirmasiHapus(anak),
-            tooltip: isActive ? 'Tidak bisa menghapus profil yang sedang aktif' : null,
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
