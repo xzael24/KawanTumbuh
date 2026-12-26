@@ -13,7 +13,7 @@ class ChatbotService {
   static String get _baseUrl {
     if (_override.isNotEmpty) {
       final uri = Uri.parse(_override);
-      // adb reverse sudah terpasang — pakai localhost langsung
+      // Pakai host yang sama dengan API_BASE_URL, ganti port ke 8003
       return '${uri.scheme}://${uri.host}:8003';
     }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {

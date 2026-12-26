@@ -136,11 +136,13 @@ class AuthService {
     String? name,
     String? gender,
     DateTime? dateOfBirth,
+    String? photoPath,
   }) async {
     final body = <String, dynamic>{};
     if (name != null) body['name'] = name;
     if (gender != null) body['gender'] = gender;
     if (dateOfBirth != null) body['dateOfBirth'] = dateOfBirth.toIso8601String();
+    if (photoPath != null) body['photo'] = photoPath;
     await _authedRequest('PATCH', '/children/$childId', body: body);
   }
 
