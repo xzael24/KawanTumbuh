@@ -18,6 +18,9 @@ id_rsa*
 
 # data & arsip (dataset 14 MB + dump SQL tidak masuk repo)
 data/
+!services/ai/chatbot/data/
+services/ai/chatbot/data/*
+!services/ai/chatbot/data/knowledge_base.json
 *.sql
 !infra/postgres/init.sql
 *.zip

@@ -17,6 +17,7 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app.py main.py feature_names.json dysgraphia_scaler.pkl ./
+COPY rf_optimization_metadata.json handwriting_gate_metadata.json ./
 COPY best_optimized_random_forest.pkl best_dysgraphia_model.pkl ./
 
 RUN useradd --create-home --uid 10001 appuser \

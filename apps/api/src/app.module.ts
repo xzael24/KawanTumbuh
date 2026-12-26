@@ -6,6 +6,7 @@ import { AppService } from './app.service.js';
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ChildrenModule } from './children/children.module.js';
+import { AiModule } from './ai/ai.module.js';
 
 @Module({
   imports: [
@@ -19,6 +20,7 @@ import { ChildrenModule } from './children/children.module.js';
     UsersModule,
     AuthModule,
     ChildrenModule,
+    AiModule,
   ],
   controllers: [AppController],
   providers: [AppService],
