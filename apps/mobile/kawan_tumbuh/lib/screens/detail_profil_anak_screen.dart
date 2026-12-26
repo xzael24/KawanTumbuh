@@ -1,6 +1,10 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:image_cropper/image_cropper.dart';
 import '../services/auth_store.dart';
+import '../core/constants/app_assets.dart';
 
 class DetailProfilAnakScreen extends StatefulWidget {
   /// Data anak berupa Map dari API — dikirim lewat Navigator arguments.
@@ -23,6 +27,8 @@ class _DetailProfilAnakScreenState extends State<DetailProfilAnakScreen> {
 
   bool _isEditing = false;
   bool _isSaving = false;
+  String? _newPhotoPath;   // path foto baru dari galeri/kamera
+  String? _newAvatarAsset; // asset avatar baru
 
   @override
   void initState() {
@@ -42,6 +48,211 @@ class _DetailProfilAnakScreenState extends State<DetailProfilAnakScreen> {
   void dispose() {
     _nameCtrl.dispose();
     super.dispose();
+  }
+
+  // ── Build widget avatar ───────────────────────────────────────────────
+  Widget _buildAvatarChild(bool isMale) {
+    if (_newPhotoPath != null) {
+      return Image.file(File(_newPhotoPath!), fit: BoxFit.cover);
+    }
+    if (_newAvatarAsset != null) {
+      return Image.asset(_newAvatarAsset!, fit: BoxFit.cover);
+    }
+    final savedPhoto = _anak['photo'] as String?;
+    if (savedPhoto != null && savedPhoto.isNotEmpty) {
+      if (savedPhoto.startsWith('assets/')) {
+        return Image.asset(savedPhoto, fit: BoxFit.cover);
+      }
+      return Image.file(File(savedPhoto), fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => _defaultIcon(isMale));
+    }
+    return _defaultIcon(isMale);
+  }
+
+  Widget _defaultIcon(bool isMale) => Icon(
+    isMale ? Icons.face_rounded : Icons.face_3_rounded,
+    size: 56,
+    color: isMale ? const Color(0xFF5F8F8A) : const Color(0xFFF28B6E),
+  );
+
+  // ── Crop gambar setelah dipilih ──────────────────────────────────────
+  Future<String?> _cropImage(String path) async {
+    final cropped = await ImageCropper().cropImage(
+      sourcePath: path,
+      aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+      uiSettings: [
+        AndroidUiSettings(
+          toolbarTitle: 'Sesuaikan Foto',
+          toolbarColor: const Color(0xFF5F8F8A),
+          toolbarWidgetColor: Colors.white,
+          activeControlsWidgetColor: const Color(0xFFF28B6E),
+          initAspectRatio: CropAspectRatioPreset.square,
+          lockAspectRatio: true,
+        ),
+      ],
+    );
+    return cropped?.path;
+  }
+
+  // ── Ganti avatar / foto ───────────────────────────────────────────────
+  void _showGantiAvatar() {
+    final isMale = (_anak['gender'] as String?) == 'male';
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 40, height: 4,
+              decoration: BoxDecoration(
+                  color: const Color(0xFFDDDDDD),
+                  borderRadius: BorderRadius.circular(2)),
+            ),
+            const SizedBox(height: 20),
+            Text('Ganti Foto / Avatar',
+                style: GoogleFonts.quicksand(
+                    fontSize: 16, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(child: _pickOption(
+                  ctx: ctx,
+                  icon: Icons.photo_library_outlined,
+                  label: 'Galeri',
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    final picker = ImagePicker();
+                    final picked = await picker.pickImage(
+                        source: ImageSource.gallery, imageQuality: 80);
+                    if (picked != null) {
+                      final cropped = await _cropImage(picked.path);
+                      if (cropped != null) {
+                        setState(() {
+                          _newPhotoPath = cropped;
+                          _newAvatarAsset = null;
+                        });
+                      }
+                    }
+                  },
+                )),
+                const SizedBox(width: 12),
+                Expanded(child: _pickOption(
+                  ctx: ctx,
+                  icon: Icons.camera_alt_outlined,
+                  label: 'Kamera',
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    final picker = ImagePicker();
+                    final picked = await picker.pickImage(
+                        source: ImageSource.camera, imageQuality: 80);
+                    if (picked != null) {
+                      final cropped = await _cropImage(picked.path);
+                      if (cropped != null) {
+                        setState(() {
+                          _newPhotoPath = cropped;
+                          _newAvatarAsset = null;
+                        });
+                      }
+                    }
+                  },
+                )),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text('Atau pilih avatar',
+                  style: GoogleFonts.quicksand(
+                      fontSize: 13, fontWeight: FontWeight.w600)),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                _avatarOption(ctx, AppAssets.avatarBoy, 'Laki-laki',
+                    isMale),
+                const SizedBox(width: 12),
+                _avatarOption(ctx, AppAssets.avatarGirl, 'Perempuan',
+                    !isMale),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _pickOption({
+    required BuildContext ctx,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          color: const Color(0xFFF5F0E8),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, color: const Color(0xFF5F8F8A), size: 28),
+            const SizedBox(height: 6),
+            Text(label,
+                style: GoogleFonts.quicksand(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF5F8F8A))),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _avatarOption(
+      BuildContext ctx, String asset, String label, bool selected) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.pop(ctx);
+        setState(() {
+          _newAvatarAsset = asset;
+          _newPhotoPath = null;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFFEEF7F6) : const Color(0xFFF5F0E8),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected
+                ? const Color(0xFF5F8F8A)
+                : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: Column(
+          children: [
+            Image.asset(asset, width: 56, height: 56),
+            const SizedBox(height: 6),
+            Text(label,
+                style: GoogleFonts.quicksand(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: selected
+                        ? const Color(0xFF5F8F8A)
+                        : const Color(0xFF888888))),
+          ],
+        ),
+      ),
+    );
   }
 
   // ── Format tanggal DD-MM-YYYY ─────────────────────────────────────────
@@ -64,6 +275,7 @@ class _DetailProfilAnakScreenState extends State<DetailProfilAnakScreen> {
         name: _nameCtrl.text.trim(),
         gender: _selectedGender,
         dateOfBirth: _selectedDob,
+        photoPath: _newPhotoPath ?? _newAvatarAsset, // null kalau tidak ada foto baru = tidak dikirim
       );
 
       // Update data lokal agar tampilan refresh tanpa reload
@@ -73,6 +285,8 @@ class _DetailProfilAnakScreenState extends State<DetailProfilAnakScreen> {
         if (_selectedDob != null) {
           _anak['dateOfBirth'] = _selectedDob!.toIso8601String();
         }
+        if (_newPhotoPath != null) _anak['photo'] = _newPhotoPath;
+        if (_newAvatarAsset != null) _anak['photo'] = _newAvatarAsset;
         _isEditing = false;
         _isSaving = false;
       });
@@ -108,7 +322,8 @@ class _DetailProfilAnakScreenState extends State<DetailProfilAnakScreen> {
   void _batalEdit() {
     setState(() {
       _isEditing = false;
-      // Reset controllers ke data saat ini
+      _newPhotoPath = null;
+      _newAvatarAsset = null;
       _nameCtrl.text = _anak['name'] as String? ?? '';
       _selectedGender = _anak['gender'] as String? ?? 'female';
       final dobStr = _anak['dateOfBirth'] as String?;
@@ -165,9 +380,7 @@ class _DetailProfilAnakScreenState extends State<DetailProfilAnakScreen> {
                       width: 100,
                       height: 100,
                       decoration: BoxDecoration(
-                        color: isMale
-                            ? const Color(0xFFD4EBE9)
-                            : const Color(0xFFFFE4E4),
+                        color: Colors.grey.shade200,
                         shape: BoxShape.circle,
                         border: Border.all(
                           color: isMale
@@ -176,33 +389,30 @@ class _DetailProfilAnakScreenState extends State<DetailProfilAnakScreen> {
                           width: 3,
                         ),
                       ),
-                      child: Icon(
-                        isMale ? Icons.face_rounded : Icons.face_3_rounded,
-                        size: 56,
-                        color: isMale
-                            ? const Color(0xFF5F8F8A)
-                            : const Color(0xFFF28B6E),
-                      ),
+                      clipBehavior: Clip.hardEdge,
+                      child: _buildAvatarChild(isMale),
                     ),
-                    // Badge edit kecil di sudut kanan bawah
-                    Positioned(
-                      right: 0,
-                      bottom: 0,
-                      child: GestureDetector(
-                        onTap: () => setState(() => _isEditing = true),
-                        child: Container(
-                          width: 30,
-                          height: 30,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF28B6E),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 2),
+                    // Badge edit — hanya muncul saat mode edit
+                    if (_isEditing)
+                      Positioned(
+                        right: 0,
+                        bottom: 0,
+                        child: GestureDetector(
+                          onTap: _showGantiAvatar,
+                          child: Container(
+                            width: 30,
+                            height: 30,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF28B6E),
+                              shape: BoxShape.circle,
+                              border:
+                                  Border.all(color: Colors.white, width: 2),
+                            ),
+                            child: const Icon(Icons.edit_rounded,
+                                size: 14, color: Colors.white),
                           ),
-                          child: const Icon(Icons.edit_rounded,
-                              size: 14, color: Colors.white),
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),

@@ -276,7 +276,12 @@ class _DaftarProfilAnakScreenState extends State<DaftarProfilAnakScreen> {
     final isActive = authStore.activeChildId == childId;
 
     return GestureDetector(
-      onTap: () => _konfirmasiPindahAnak(anak),
+      onTap: () {
+        if (!isActive) {
+          _konfirmasiPindahAnak(anak);
+        }
+        // kalau aktif, tidak ada aksi
+      },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.all(14),

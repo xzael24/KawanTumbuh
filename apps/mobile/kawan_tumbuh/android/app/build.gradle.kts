@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.example.kawan_tumbuh"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

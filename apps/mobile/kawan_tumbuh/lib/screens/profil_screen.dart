@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_store.dart';
@@ -269,6 +270,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final gender = anak['gender'] as String? ?? '-';
     final isMale = gender == 'male';
     final genderLabel = isMale ? 'Laki-laki' : 'Perempuan';
+    final photo = anak['photo'] as String?;
     final dobStr = anak['dateOfBirth'] as String?;
     String umurLabel = '';
     if (dobStr != null) {
@@ -303,11 +305,21 @@ class _ProfilScreenState extends State<ProfilScreen> {
               color: isMale ? const Color(0xFFD4EBE9) : const Color(0xFFFFE4E4),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
-              isMale ? Icons.face_rounded : Icons.face_3_rounded,
-              size: 32,
-              color: isMale ? const Color(0xFF5F8F8A) : const Color(0xFFF28B6E),
-            ),
+            clipBehavior: Clip.hardEdge,
+            child: photo != null && photo.isNotEmpty
+                ? photo.startsWith('assets/')
+                    ? Image.asset(photo, fit: BoxFit.cover)
+                    : Image.file(File(photo), fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Icon(
+                          isMale ? Icons.face_rounded : Icons.face_3_rounded,
+                          size: 32,
+                          color: isMale ? const Color(0xFF5F8F8A) : const Color(0xFFF28B6E),
+                        ))
+                : Icon(
+                    isMale ? Icons.face_rounded : Icons.face_3_rounded,
+                    size: 32,
+                    color: isMale ? const Color(0xFF5F8F8A) : const Color(0xFFF28B6E),
+                  ),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -360,11 +372,15 @@ class _ProfilScreenState extends State<ProfilScreen> {
           ),
           // Tombol Lihat
           GestureDetector(
-            onTap: () => Navigator.pushNamed(
-              context,
-              AppConstants.routeDetailProfilAnak,
-              arguments: anak,
-            ),
+            onTap: () async {
+              await Navigator.pushNamed(
+                context,
+                AppConstants.routeDetailProfilAnak,
+                arguments: anak,
+              );
+              // Refresh data setelah kembali dari detail
+              _loadChildren();
+            },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(

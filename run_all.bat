@@ -50,8 +50,28 @@ adb reverse tcp:8003 tcp:8003
 echo adb reverse terpasang!
 
 echo.
-echo [7] Menjalankan Flutter ke HP...
-start "Flutter" cmd /k "cd /d "D:\semester 5\mobile programing\KawanTumbuh\apps\mobile\kawan_tumbuh" && flutter run --dart-define=API_BASE_URL=http://localhost:3000/api/v1 --dart-define=GOOGLE_SERVER_CLIENT_ID=5368804566-65ictobqej60ffqj77bje7vp37r5ogt5.apps.googleusercontent.com"
+echo ============================================
+echo   Pilih cara jalankan Flutter:
+echo   [1] flutter run  (dengan debug, hot reload)
+echo   [2] Build APK + install (stabil, tanpa debug)
+echo ============================================
+set /p PILIHAN="Masukkan pilihan (1 atau 2): "
+
+if "%PILIHAN%"=="2" (
+    echo.
+    echo [7] Build APK debug dengan IP WiFi...
+    cd /d "D:\semester 5\mobile programing\KawanTumbuh\apps\mobile\kawan_tumbuh"
+    call flutter build apk --debug --dart-define=API_BASE_URL=http://192.168.100.8:3000/api/v1 --dart-define=GOOGLE_SERVER_CLIENT_ID=5368804566-65ictobqej60ffqj77bje7vp37r5ogt5.apps.googleusercontent.com
+    echo.
+    echo [8] Install APK ke HP...
+    adb install build\app\outputs\flutter-apk\app-debug.apk
+    echo.
+    echo APK sudah terinstall! Buka aplikasi manual dari HP.
+) else (
+    echo.
+    echo [7] Menjalankan Flutter ke HP...
+    start "Flutter" cmd /k "cd /d "D:\semester 5\mobile programing\KawanTumbuh\apps\mobile\kawan_tumbuh" && flutter run --no-devtools --dart-define=API_BASE_URL=http://localhost:3000/api/v1 --dart-define=GOOGLE_SERVER_CLIENT_ID=5368804566-65ictobqej60ffqj77bje7vp37r5ogt5.apps.googleusercontent.com"
+)
 
 echo.
 echo ============================================

@@ -142,12 +142,14 @@ class AuthStore extends ChangeNotifier {
     String? name,
     String? gender,
     DateTime? dateOfBirth,
+    String? photoPath,
   }) async {
     await _service.updateChild(
       childId: childId,
       name: name,
       gender: gender,
       dateOfBirth: dateOfBirth,
+      photoPath: photoPath,
     );
   }
 
