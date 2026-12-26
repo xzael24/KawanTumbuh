@@ -5,7 +5,7 @@ class ApiConfig {
 
   // IP WiFi komputer kamu — Android fisik pakai ini
   // Jalankan backend dulu: cd apps/api && npm run start:dev
-  static const String _wifiIp = '192.168.57.215';
+  static const String _wifiIp = '192.168.0.239';
 
   static String get baseUrl {
     if (_override.isNotEmpty) return _override;

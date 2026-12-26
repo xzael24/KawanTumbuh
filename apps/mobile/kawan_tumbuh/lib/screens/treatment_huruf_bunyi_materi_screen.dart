@@ -6,7 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/constants/app_colors.dart';
-import '../core/utils/edge_tts_service.dart';
+import '../core/utils/local_audio_service.dart';
 import '../core/utils/responsive.dart';
 
 class TreatmentHurufBunyiMateriScreen extends StatefulWidget {
@@ -24,7 +24,7 @@ class _TreatmentHurufBunyiMateriScreenState
   bool _audioPlaying = false;
   StreamSubscription<bool>? _playingSub;
 
-  final _tts = EdgeTtsService.instance;
+  final _tts = LocalAudioService.instance;
 
   @override
   void initState() {

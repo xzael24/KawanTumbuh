@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
+import '../services/dysgraphia_service.dart';
 
 // ─────────────────────────────────────────────────────────────
 // Camera Capture Screen — Upload Dari Kamera Atau Galeri
@@ -17,6 +18,7 @@ class CameraCaptureScreen extends StatefulWidget {
 class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
   String? _selectedPath;
   bool _isPicking = false;
+  bool _isAnalyzing = false;
   bool _isUsingCamera = true; // ← default pakai kamera
 
   // Fungsi toggle source (dikelola di parent state)
@@ -122,9 +124,36 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
     setState(() => _selectedPath = null);
   }
 
-  void _usePicture() {
-    // TODO: ganti ke /dysgraphia-review setelah backend siap
-    Navigator.of(context).pushReplacementNamed('/apresiasi-dysgraphia');
+  Future<void> _usePicture() async {
+    if (_selectedPath == null || _isAnalyzing) return;
+    setState(() => _isAnalyzing = true);
+
+    try {
+      final result = await DysgraphiaService.instance.analyze(
+        imagePath: _selectedPath!,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed(
+        '/apresiasi-dysgraphia',
+        arguments: result,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Gagal menganalisis gambar. Pastikan service AI berjalan.',
+            style: GoogleFonts.quicksand(color: Colors.white),
+          ),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12)),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isAnalyzing = false);
+    }
   }
 
   @override
@@ -132,23 +161,68 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFFAF7F2),
       body: SafeArea(
-        child: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 250),
-          child: _selectedPath == null
-              ? _UploadView(
-                  key: ValueKey('upload'),
-                  isPicking: _isPicking,
-                  isUsingCamera: _isUsingCamera,
-                  onPickCamera: _pickFromCamera,
-                  onPickGallery: _pickFromGallery,
-                  onToggleSource: _toggleSource,
-                )
-              : _PreviewView(
-                  key: ValueKey('preview'),
-                  imagePath: _selectedPath!,
-                  onRetake: _retake,
-                  onUse: _usePicture,
+        child: Stack(
+          children: [
+            AnimatedSwitcher(
+              duration: const Duration(milliseconds: 250),
+              child: _selectedPath == null
+                  ? _UploadView(
+                      key: const ValueKey('upload'),
+                      isPicking: _isPicking,
+                      isUsingCamera: _isUsingCamera,
+                      onPickCamera: _pickFromCamera,
+                      onPickGallery: _pickFromGallery,
+                      onToggleSource: _toggleSource,
+                    )
+                  : _PreviewView(
+                      key: const ValueKey('preview'),
+                      imagePath: _selectedPath!,
+                      onRetake: _retake,
+                      onUse: _usePicture,
+                      isAnalyzing: _isAnalyzing,
+                    ),
+            ),
+            // Loading overlay saat analisis
+            if (_isAnalyzing)
+              Container(
+                color: Colors.black.withValues(alpha: 0.5),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.all(28),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const CircularProgressIndicator(
+                          color: Color(0xFF5F8F8A),
+                          strokeWidth: 3,
+                        ),
+                        const SizedBox(height: 20),
+                        Text(
+                          'Menganalisis tulisan...',
+                          style: GoogleFonts.quicksand(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: const Color(0xFF1A1A1A),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'Mohon tunggu sebentar',
+                          style: GoogleFonts.quicksand(
+                            fontSize: 13,
+                            color: const Color(0xFF7A7A7A),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
+              ),
+          ],
         ),
       ),
     );
@@ -349,11 +423,13 @@ class _PreviewView extends StatelessWidget {
     required this.imagePath,
     required this.onRetake,
     required this.onUse,
+    required this.isAnalyzing,
   });
 
   final String imagePath;
   final VoidCallback onRetake;
   final VoidCallback onUse;
+  final bool isAnalyzing;
 
   @override
   Widget build(BuildContext context) {
@@ -427,21 +503,28 @@ class _PreviewView extends StatelessWidget {
                   child: SizedBox(
                     height: 52,
                     child: ElevatedButton(
-                      onPressed: onUse,
+                      onPressed: isAnalyzing ? null : onUse,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFF5F8F8A),
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12)),
                       ),
-                      child: Text(
-                        'Gunakan Foto',
-                        style: GoogleFonts.quicksand(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white,
-                        ),
-                      ),
+                      child: isAnalyzing
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                  color: Colors.white, strokeWidth: 2),
+                            )
+                          : Text(
+                              'Gunakan Foto',
+                              style: GoogleFonts.quicksand(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
                     ),
                   ),
                 ),

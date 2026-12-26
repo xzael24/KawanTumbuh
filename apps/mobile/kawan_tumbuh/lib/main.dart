@@ -27,11 +27,15 @@ import 'screens/hasil_kuesioner_screen.dart';
 import 'screens/profil_screen.dart';
 import 'screens/notification_screen.dart';
 import 'screens/laporan_screen.dart';
+import 'screens/pin_verifikasi_screen.dart';
+import 'screens/pengaturan_screen.dart';
 import 'screens/chatbot_screen.dart';
 import 'screens/treatment_huruf_bunyi_materi_screen.dart';
 import 'screens/treatment_huruf_bunyi_soal_screen.dart';
 import 'screens/treatment_huruf_bunyi_selesai_screen.dart';
 import 'screens/otp_verification_screen.dart';
+import 'screens/daftar_profil_anak_screen.dart';
+import 'screens/detail_profil_anak_screen.dart';
 import 'core/constants/app_constants.dart';
 
 void main() {
@@ -89,17 +93,26 @@ class KawanTumbuhApp extends StatelessWidget {
         AppConstants.routeHasilKuesioner:                 (context) => const HasilKuesionerScreen(),
         AppConstants.routeProfil:                         (context) => const ProfilScreen(),
         AppConstants.routeNotifikasi:                     (context) => const NotificationScreen(),
-        AppConstants.routeLaporan:                        (context) => const LaporanScreen(),
+        AppConstants.routeLaporan:                        (context) => const PinVerifikasiScreen(),
+        '/laporan-screen':                                (context) => const LaporanScreen(),
+        AppConstants.routePengaturan:                     (context) => const PengaturanScreen(),
         AppConstants.routeChatbot:                        (context) => const ChatbotScreen(),
         AppConstants.routeTreatmentHurufBunyiMateri:  (context) => const TreatmentHurufBunyiMateriScreen(),
         AppConstants.routeTreatmentHurufBunyiSoal:    (context) => const TreatmentHurufBunyiSoalScreen(),
         AppConstants.routeTreatmentHurufBunyiSelesai: (context) => const TreatmentHurufBunyiSelesaiScreen(),
+        AppConstants.routeDaftarProfilAnak: (context) => const DaftarProfilAnakScreen(),
       },
       onGenerateRoute: (settings) {
         if (settings.name == AppConstants.routeOtpVerification) {
           final email = (settings.arguments as String?) ?? '';
           return MaterialPageRoute(
             builder: (_) => OtpVerificationScreen(email: email),
+          );
+        }
+        if (settings.name == AppConstants.routeDetailProfilAnak) {
+          final anak = settings.arguments as Map<String, dynamic>? ?? {};
+          return MaterialPageRoute(
+            builder: (_) => DetailProfilAnakScreen(anak: anak),
           );
         }
         return null;

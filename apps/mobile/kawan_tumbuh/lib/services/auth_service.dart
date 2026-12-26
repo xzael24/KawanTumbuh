@@ -136,12 +136,18 @@ class AuthService {
     String? name,
     String? gender,
     DateTime? dateOfBirth,
+    String? photoPath,
   }) async {
     final body = <String, dynamic>{};
     if (name != null) body['name'] = name;
     if (gender != null) body['gender'] = gender;
     if (dateOfBirth != null) body['dateOfBirth'] = dateOfBirth.toIso8601String();
+    if (photoPath != null) body['photo'] = photoPath;
     await _authedRequest('PATCH', '/children/$childId', body: body);
+  }
+
+  Future<void> deleteChild({required String childId}) async {
+    await _authedRequest('DELETE', '/children/$childId');
   }
 
   Future<void> createChild({
@@ -149,12 +155,14 @@ class AuthService {
     required String gender,
     required DateTime dateOfBirth,
     String? photoPath,
+    String? parentPin,
   }) async {
     await _authedRequest('POST', '/children', body: {
       'name': name,
       'gender': gender,
       'dateOfBirth': dateOfBirth.toIso8601String(),
       'photo': photoPath,
+      if (parentPin != null) 'parentPin': parentPin,
     });
   }
 

@@ -12,15 +12,18 @@ Catatan: app.py tetap dipertahankan sebagai CLI/GUI untuk demo.
 """
 
 import os
+import base64
 import tempfile
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import cv2
+import numpy as np
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import JSONResponse
 
-from app import DysgraphiaClassifier
+from app import DysgraphiaClassifier, preprocess_image
 
 MAX_UPLOAD_BYTES = 12 * 1024 * 1024  # 12 MB
 ALLOWED_CONTENT_TYPES = {
@@ -107,6 +110,33 @@ async def analyze_dysgraphia(
         result = classifier.predict(tmp_path, mode)
         latency_ms = round((time.perf_counter() - started) * 1000, 1)
 
+        # Buat gambar hasil olahan (binary + grayscale side by side) sebagai base64
+        processed_image_b64 = None
+        try:
+            _, cropped_gray, cropped_binary, _, _ = preprocess_image(tmp_path)
+            # Konversi binary ke BGR agar bisa digabung
+            binary_bgr = cv2.cvtColor(
+                (cropped_binary * 255).astype(np.uint8)
+                if cropped_binary.max() <= 1
+                else cropped_binary,
+                cv2.COLOR_GRAY2BGR
+            )
+            gray_bgr = cv2.cvtColor(
+                (cropped_gray * 255).astype(np.uint8)
+                if cropped_gray.max() <= 1.01
+                else cropped_gray.astype(np.uint8),
+                cv2.COLOR_GRAY2BGR
+            )
+            # Resize ke tinggi yang sama
+            h = max(binary_bgr.shape[0], gray_bgr.shape[0])
+            binary_bgr = cv2.resize(binary_bgr, (int(binary_bgr.shape[1] * h / binary_bgr.shape[0]), h))
+            gray_bgr   = cv2.resize(gray_bgr,   (int(gray_bgr.shape[1]   * h / gray_bgr.shape[0]),   h))
+            combined = np.hstack([gray_bgr, binary_bgr])
+            _, buf = cv2.imencode('.jpg', combined, [cv2.IMWRITE_JPEG_QUALITY, 80])
+            processed_image_b64 = base64.b64encode(buf.tobytes()).decode('utf-8')
+        except Exception:
+            pass  # gambar olahan opsional, jangan crash kalau gagal
+
         return JSONResponse(
             content={
                 "service": "dysgraphia",
@@ -125,6 +155,7 @@ async def analyze_dysgraphia(
                 "features": result["features"],
                 "preprocessingMode": result["mode_desc"],
                 "latencyMs": latency_ms,
+                "processedImageBase64": processed_image_b64,
             }
         )
     except HTTPException:

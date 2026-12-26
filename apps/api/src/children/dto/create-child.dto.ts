@@ -5,6 +5,8 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Length,
+  Matches,
   MaxLength,
 } from 'class-validator';
 import { Gender } from '../entities/child.entity.js';
@@ -33,4 +35,10 @@ export class CreateChildDto {
   @IsString()
   @MaxLength(500)
   photo?: string;
+
+  @IsOptional()
+  @IsString()
+  @Length(4, 4, { message: 'PIN harus tepat 4 digit' })
+  @Matches(/^\d{4}$/, { message: 'PIN harus 4 angka' })
+  parentPin?: string;
 }

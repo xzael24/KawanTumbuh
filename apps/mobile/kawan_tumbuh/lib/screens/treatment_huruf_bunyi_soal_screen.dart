@@ -5,7 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/constants/app_colors.dart';
-import '../core/utils/edge_tts_service.dart';
+import '../core/utils/local_audio_service.dart';
 import '../core/utils/responsive.dart';
 import '../core/constants/app_constants.dart';
 
@@ -47,7 +47,7 @@ class _TreatmentHurufBunyiSoalScreenState
   bool _audioPlaying = false;
   StreamSubscription<bool>? _playingSub;
 
-  final _tts = EdgeTtsService.instance;
+  final _tts = LocalAudioService.instance;
 
   _Soal get _soal => _soalList[_currentSoal];
   int get _totalSoal => _soalList.length;
@@ -71,9 +71,8 @@ class _TreatmentHurufBunyiSoalScreenState
       _answered = true;
       if (benar) _benar++;
     });
-    // Konfirmasi verbal setelah jawab
-    final respon = benar ? 'Benar! Bagus sekali!' : 'Jawabannya adalah ${_soal.hurufBenar}';
-    Future.delayed(const Duration(milliseconds: 300), () => _tts.speak(respon));
+    // Putar audio feedback benar/salah
+    Future.delayed(const Duration(milliseconds: 300), () => _tts.playFeedback(benar: benar));
   }
 
   void _lanjut() {

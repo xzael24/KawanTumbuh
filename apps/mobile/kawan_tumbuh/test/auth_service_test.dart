@@ -7,7 +7,8 @@ import 'package:kawan_tumbuh/services/auth_service.dart';
 import 'package:kawan_tumbuh/services/token_storage.dart';
 
 class _MemoryStorage implements TokenStorage {
-  String? access, refresh;
+  String? access, refresh, activeChild;
+
   @override
   Future<void> save(AuthSession s) async {
     access = s.accessToken;
@@ -23,6 +24,13 @@ class _MemoryStorage implements TokenStorage {
     access = null;
     refresh = null;
   }
+
+  @override
+  Future<void> writeActiveChild(String childId) async => activeChild = childId;
+  @override
+  Future<String?> readActiveChild() async => activeChild;
+  @override
+  Future<void> clearActiveChild() async => activeChild = null;
 }
 
 Map<String, dynamic> _session(String acc, String ref) => {

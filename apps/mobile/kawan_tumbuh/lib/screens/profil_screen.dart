@@ -1,6 +1,8 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_store.dart';
+import '../core/constants/app_constants.dart';
 import '../widgets/chatbot_overlay.dart';
 
 class ProfilScreen extends StatefulWidget {
@@ -50,6 +52,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 _buildOrangTuaCard(),
                 const SizedBox(height: 12),
                 _buildAnakCard(),
+                const SizedBox(height: 10),
+                _buildProfilAnakLainnyaButton(),
                 const SizedBox(height: 24),
                 _buildSectionTitle('Informasi Anak'),
                 const SizedBox(height: 12),
@@ -58,16 +62,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                 _buildMenuButton(
                   label: 'Riwayat Aktivitas',
                   onTap: () {
-                    // TODO: navigasi ke riwayat aktivitas
                     _showComingSoon('Riwayat Aktivitas segera hadir!');
-                  },
-                ),
-                const SizedBox(height: 10),
-                _buildMenuButton(
-                  label: 'Tentang Aplikasi',
-                  onTap: () {
-                    // TODO: navigasi ke tentang aplikasi
-                    _showComingSoon('Tentang Aplikasi segera hadir!');
                   },
                 ),
                 const SizedBox(height: 32),
@@ -113,10 +108,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
         ),
         // Tombol settings
         GestureDetector(
-          onTap: () {
-            // TODO: navigasi ke halaman pengaturan
-            _showComingSoon('Pengaturan segera hadir!');
-          },
+          onTap: () => Navigator.pushNamed(context, AppConstants.routePengaturan),
           child: Container(
             width: 36,
             height: 36,
@@ -267,10 +259,18 @@ class _ProfilScreenState extends State<ProfilScreen> {
       );
     }
 
-    final anak = _children.first;
+    // Tampilkan anak aktif, fallback ke anak pertama
+    final activeId = authStore.activeChildId;
+    final anak = _children.firstWhere(
+      (c) => c['id'] == activeId,
+      orElse: () => _children.first,
+    );
+
     final namaAnak = anak['name'] as String? ?? '-';
     final gender = anak['gender'] as String? ?? '-';
-    final genderLabel = gender == 'male' ? 'Laki-laki' : 'Perempuan';
+    final isMale = gender == 'male';
+    final genderLabel = isMale ? 'Laki-laki' : 'Perempuan';
+    final photo = anak['photo'] as String?;
     final dobStr = anak['dateOfBirth'] as String?;
     String umurLabel = '';
     if (dobStr != null) {
@@ -302,10 +302,24 @@ class _ProfilScreenState extends State<ProfilScreen> {
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              color: const Color(0xFFFFE4E4),
+              color: isMale ? const Color(0xFFD4EBE9) : const Color(0xFFFFE4E4),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.face_rounded, size: 32, color: Color(0xFFF28B6E)),
+            clipBehavior: Clip.hardEdge,
+            child: photo != null && photo.isNotEmpty
+                ? photo.startsWith('assets/')
+                    ? Image.asset(photo, fit: BoxFit.cover)
+                    : Image.file(File(photo), fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => Icon(
+                          isMale ? Icons.face_rounded : Icons.face_3_rounded,
+                          size: 32,
+                          color: isMale ? const Color(0xFF5F8F8A) : const Color(0xFFF28B6E),
+                        ))
+                : Icon(
+                    isMale ? Icons.face_rounded : Icons.face_3_rounded,
+                    size: 32,
+                    color: isMale ? const Color(0xFF5F8F8A) : const Color(0xFFF28B6E),
+                  ),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -343,7 +357,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       const Icon(Icons.star_rounded, size: 12, color: Color(0xFFF28B6E)),
                       const SizedBox(width: 4),
                       Text(
-                        'Anak',
+                        'Anak Aktif',
                         style: GoogleFonts.quicksand(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -356,20 +370,61 @@ class _ProfilScreenState extends State<ProfilScreen> {
               ],
             ),
           ),
-          // Tombol edit
+          // Tombol Lihat
           GestureDetector(
-            onTap: () => _showEditAnakSheet(anak),
+            onTap: () async {
+              await Navigator.pushNamed(
+                context,
+                AppConstants.routeDetailProfilAnak,
+                arguments: anak,
+              );
+              // Refresh data setelah kembali dari detail
+              _loadChildren();
+            },
             child: Container(
-              width: 34,
-              height: 34,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(
-                color: const Color(0xFFF5F0E8),
-                borderRadius: BorderRadius.circular(10),
+                color: const Color(0xFF5F8F8A),
+                borderRadius: BorderRadius.circular(20),
               ),
-              child: const Icon(Icons.edit_rounded, size: 18, color: Color(0xFF5F8F8A)),
+              child: Text(
+                'Lihat',
+                style: GoogleFonts.quicksand(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
             ),
           ),
         ],
+      ),
+    );
+  }
+  // ── TOMBOL PROFIL ANAK LAINNYA ───────────────────────────────────────
+  Widget _buildProfilAnakLainnyaButton() {
+    return Align(
+      alignment: Alignment.centerRight,
+      child: GestureDetector(
+        onTap: () async {
+          await Navigator.pushNamed(context, AppConstants.routeDaftarProfilAnak);
+          _loadChildren();
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF28B6E),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            'Profil Anak Lainnya',
+            style: GoogleFonts.quicksand(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
+          ),
+        ),
       ),
     );
   }

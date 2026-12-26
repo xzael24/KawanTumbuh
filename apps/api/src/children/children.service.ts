@@ -19,6 +19,7 @@ export class ChildrenService {
       gender: dto.gender,
       dateOfBirth: dto.dateOfBirth,
       photo: dto.photo ?? null,
+      parentPin: dto.parentPin ?? null,
     });
 
     return this.childrenRepository.save(child);
@@ -57,6 +58,9 @@ export class ChildrenService {
     }
     if (dto.photo !== undefined) {
       child.photo = dto.photo;
+    }
+    if (dto.parentPin !== undefined) {
+      child.parentPin = dto.parentPin;
     }
 
     return this.childrenRepository.save(child);
