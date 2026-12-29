@@ -1,0 +1,3 @@
+POST /analyze/audio  (multipart/form-data)
+  audio       : file WAV mono 16 kHz
+  teks_target : ibu beli buku baru adik suka buku itu

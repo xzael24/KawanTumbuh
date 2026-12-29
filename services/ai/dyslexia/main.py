@@ -1,71 +1,145 @@
-from fastapi import FastAPI, UploadFile, File, Form
-from fastapi.responses import JSONResponse
-import librosa
-import jiwer
-import tempfile
+import logging
 import os
+import tempfile
+import threading
+import time
+from contextlib import asynccontextmanager
+from typing import List
 
-app = FastAPI(title="KAWANTUMBUH - Dyslexia Audio Screener")
+from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+import asr
+import config
+import scoring
+
+log = logging.getLogger("dyslexia")
+
+ERROR_STATUS = {
+    "LEVEL_INVALID": 400,
+    "RECORDINGS_INVALID": 400,
+    "TEXT_EMPTY": 400,
+    "AUDIO_UNREADABLE": 400,
+    "AUDIO_NO_VOICE": 400,
+    "MODEL_NOT_READY": 503,
+}
+
+
+def error_response(status: int, code: str, message: str) -> JSONResponse:
+    return JSONResponse(status_code=status, content={"detail": {"code": code, "message": message}})
+
+
+def coded_error(e) -> JSONResponse:
+    return error_response(ERROR_STATUS[e.code], e.code, e.message)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Model dimuat di thread latar: server langsung menerima request (503 sampai siap).
+    threading.Thread(target=asr.engine.load, name="load-whisper", daemon=True).start()
+    yield
+
+
+app = FastAPI(title="KAWANTUMBUH - Dyslexia Audio Screener", lifespan=lifespan)
+
+
+@app.exception_handler(RequestValidationError)
+def on_validation_error(request: Request, exc: RequestValidationError):
+    # Hanya lokasi field yang dilaporkan, nilai input tidak diulang.
+    lokasi = ", ".join(
+        ".".join(str(p) for p in e.get("loc", ()) if p != "body") or "body"
+        for e in exc.errors()[:5]
+    )
+    return error_response(400, "VALIDATION_ERROR", f"Input tidak valid: {lokasi}")
+
+
+@app.exception_handler(StarletteHTTPException)
+def on_http_error(request: Request, exc: StarletteHTTPException):
+    if isinstance(exc.detail, dict) and "code" in exc.detail:
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+    code = {404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED"}.get(exc.status_code, "HTTP_ERROR")
+    return error_response(exc.status_code, code, str(exc.detail))
+
+
+@app.exception_handler(Exception)
+def on_unhandled(request: Request, exc: Exception):
+    log.error("error tak terduga: %s", type(exc).__name__)
+    return error_response(500, "INTERNAL_ERROR", "Terjadi kesalahan internal")
+
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "dyslexia"}
+    if not asr.engine.ready:
+        return error_response(503, "MODEL_NOT_READY", "model belum siap")
+    return {"status": "ok", "service": config.SERVICE_NAME, "engineVersion": config.ENGINE_VERSION}
+
+
+def _save_upload(upload: UploadFile, path_fd: int) -> None:
+    """Tulis upload ke file sementara dengan batas ukuran."""
+    size = 0
+    with os.fdopen(path_fd, "wb") as f:
+        while True:
+            chunk = upload.file.read(1024 * 1024)
+            if not chunk:
+                break
+            size += len(chunk)
+            if size > config.MAX_UPLOAD_BYTES:
+                raise asr.AsrError("AUDIO_UNREADABLE", "file audio terlalu besar")
+            f.write(chunk)
+
 
 @app.post("/analyze/audio")
-async def analyze_dyslexia(
-    audio: UploadFile = File(...),
-    teks_target: str = Form(...),
-    teks_asr: str = Form(...),
-    kelas_sd: int = Form(...)
-):
-    # 1. Simpan file audio dari NestJS ke temporary file
-    temp_file = tempfile.NamedTemporaryFile(delete=False, suffix=".wav")
+def analyze_audio(audio: UploadFile = File(...), teks_target: str = Form(...)):
+    start = time.perf_counter()
+    fd, path = tempfile.mkstemp(suffix=".wav")
     try:
-        content = await audio.read()
-        temp_file.write(content)
-        temp_file.close()
-
-        # 2. Proses Audio menggunakan Librosa
-        y, sr = librosa.load(temp_file.name, sr=16000)
-        durasi = librosa.get_duration(y=y, sr=sr)
-
-        # 3. Hitung CER & WER
-        target_clean = teks_target.lower().strip()
-        asr_clean = teks_asr.lower().strip()
-        wer = jiwer.wer(target_clean, asr_clean) * 100
-        cer = jiwer.cer(target_clean, asr_clean) * 100
-
-        # 4. Hitung CWPM
-        kata_benar = round(len(target_clean.split()) * max(0, 1 - (wer / 100)))
-        cwpm = (kata_benar / durasi) * 60 if durasi > 0 else 0
-
-        # 5. Hitung Pause Ratio
-        intervals = librosa.effects.split(y, top_db=30)
-        durasi_bicara = sum([(end - start) / sr for start, end in intervals])
-        pause_ratio = ((durasi - durasi_bicara) / durasi) * 100 if durasi > 0 else 0
-
-        # 6. Rule-Based Cutoff berdasarkan Kelas
-        batas_cwpm = {1: 15, 2: 25, 3: 40, 4: 55, 5: 65, 6: 75}.get(kelas_sd, 40)
-        
-        indikasi = []
-        if cer > 10: indikasi.append("Banyak kesalahan huruf (CER Tinggi)")
-        if cwpm < batas_cwpm: indikasi.append("Sangat lambat membaca (CWPM Rendah)")
-        if pause_ratio > 40: indikasi.append("Sering terdiam (Pause Ratio Tinggi)")
-
-        return JSONResponse(content={
-            "cwpm": round(cwpm, 1),
-            "cer": round(cer, 1),
-            "wer": round(wer, 1),
-            "pauseRatio": round(pause_ratio, 1),
-            "status": "RISIKO DISLEKSIA" if len(indikasi) >= 2 else "NORMAL",
-            "detail": indikasi
-        })
-
+        _save_upload(audio, fd)
+        hasil = asr.analyze_file(path, teks_target)
+    except (asr.AsrError, scoring.ScoringError) as e:
+        return coded_error(e)
     finally:
-        # Bersihkan file temporary agar server tidak penuh
-        if os.path.exists(temp_file.name):
-            os.remove(temp_file.name)
+        try:
+            os.remove(path)  # wajib dihapus, juga saat error
+        except FileNotFoundError:
+            pass
+    return {
+        "service": config.SERVICE_NAME,
+        "engineVersion": config.ENGINE_VERSION,
+        "latencyMs": int((time.perf_counter() - start) * 1000),
+        **hasil,
+    }
 
-# Cara menjalankan server di terminal:
-# cd KAWANTUMBUH/services/ai/dyslexia
-# uvicorn main:app --port 8000 --reload
+
+class RekamanIn(BaseModel):
+    kataTarget: int
+    kataBenar: int
+    kesalahanKata: int
+    hurufTarget: int
+    kesalahanHuruf: int
+    sisipanKata: int
+    durasiBacaDetik: float
+    diamDetik: float
+    hesitationCount: int
+
+
+class ScoreRequest(BaseModel):
+    level: int
+    rekaman: List[RekamanIn]
+
+
+@app.post("/score/dyslexia")
+def score_dyslexia(req: ScoreRequest):
+    start = time.perf_counter()
+    try:
+        hasil = scoring.score(req.level, [r.model_dump() for r in req.rekaman])
+    except scoring.ScoringError as e:
+        return coded_error(e)
+    return {
+        "service": config.SERVICE_NAME,
+        "engineVersion": config.ENGINE_VERSION,
+        "latencyMs": int((time.perf_counter() - start) * 1000),
+        **hasil,
+    }
