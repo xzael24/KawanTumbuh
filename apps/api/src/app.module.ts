@@ -12,6 +12,7 @@ import { ChildrenModule } from './children/children.module.js';
 import { AccountModule } from './account/account.module.js';
 import { StorageModule } from './media/storage.module.js';
 import { ScreeningsModule } from './screenings/screenings.module.js';
+import { ReportsModule } from './reports/reports.module.js';
 import { AiModule } from './ai/ai.module.js';
 
 @Module({
@@ -32,6 +33,7 @@ import { AiModule } from './ai/ai.module.js';
     AiModule,
     AccountModule,
     ScreeningsModule,
+    ReportsModule,
   ],
   controllers: [AppController, HealthController],
 })
