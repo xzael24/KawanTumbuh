@@ -1,27 +1,96 @@
 {
   "service": "dyscalculia",
-  "engineVersion": "dyscalculia-2026-12-25",
+  "engineVersion": "dyscalculia-2026-12-29",
   "latencyMs": 1,
   "level": 1,
-  "jumlahTrial": 5,
-  "jumlahBermasalah": 3,
+  "jumlahTrial": 10,
+  "jumlahBermasalah": 5,
+  "bermasalahHitung": 3,
+  "bermasalahOperasi": 2,
   "trial": [
-    { "nomor": 1, "batasMs": 2000, "bermasalah": false, "alasan": null },
-    { "nomor": 2, "batasMs": 2000, "bermasalah": true, "alasan": "lambat" },
-    { "nomor": 3, "batasMs": 2000, "bermasalah": true, "alasan": "salah" },
-    { "nomor": 4, "batasMs": 2800, "bermasalah": false, "alasan": null },
-    { "nomor": 5, "batasMs": 3600, "bermasalah": true, "alasan": "habis_waktu" }
+    {
+      "nomor": 1,
+      "tipe": "hitung",
+      "batasMs": 2000,
+      "bermasalah": false,
+      "alasan": null
+    },
+    {
+      "nomor": 2,
+      "tipe": "hitung",
+      "batasMs": 2000,
+      "bermasalah": true,
+      "alasan": "lambat"
+    },
+    {
+      "nomor": 3,
+      "tipe": "hitung",
+      "batasMs": 2000,
+      "bermasalah": true,
+      "alasan": "salah"
+    },
+    {
+      "nomor": 4,
+      "tipe": "hitung",
+      "batasMs": 2800,
+      "bermasalah": false,
+      "alasan": null
+    },
+    {
+      "nomor": 5,
+      "tipe": "hitung",
+      "batasMs": 3600,
+      "bermasalah": true,
+      "alasan": "habis_waktu"
+    },
+    {
+      "nomor": 6,
+      "tipe": "hitung",
+      "batasMs": 4400,
+      "bermasalah": false,
+      "alasan": null
+    },
+    {
+      "nomor": 7,
+      "tipe": "operasi",
+      "batasMs": null,
+      "bermasalah": false,
+      "alasan": null
+    },
+    {
+      "nomor": 8,
+      "tipe": "operasi",
+      "batasMs": null,
+      "bermasalah": false,
+      "alasan": null
+    },
+    {
+      "nomor": 9,
+      "tipe": "operasi",
+      "batasMs": null,
+      "bermasalah": true,
+      "alasan": "salah"
+    },
+    {
+      "nomor": 10,
+      "tipe": "operasi",
+      "batasMs": null,
+      "bermasalah": true,
+      "alasan": "habis_waktu"
+    }
   ],
-  "jumlahBenar": 3,
-  "trialSah": 4,
+  "jumlahBenar": 6,
+  "trialSah": 8,
   "akurasiPersen": 60,
-  "rataRataRtMs": 2033,
-  "slopeMs": 421,
+  "rataRataRtMs": 2625,
+  "slopeMs": 575,
   "subitizingSlopeMs": 1100,
-  "countingSlopeMs": null,
+  "countingSlopeMs": 900,
   "detail": [
-    "Waktu habis di 1 dari 5 soal",
-    "Salah menjawab 1 dari 5 soal",
-    "Lambat mengenali 1 sampai 3 titik (1 soal)"
+    "Waktu habis di 1 dari 6 soal menghitung benda",
+    "Salah menghitung benda di 1 dari 6 soal",
+    "Lambat mengenali 1 sampai 3 titik (1 soal)",
+    "Waktu habis di 1 dari 4 soal matematika",
+    "Salah menjawab 1 dari 4 soal matematika"
   ]
 }
