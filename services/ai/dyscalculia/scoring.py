@@ -95,7 +95,8 @@ def analyze(level: int, trials: Sequence[Trial]) -> dict:
             }
         )
 
-    jumlah_benar = sum(1 for t in trials if t.benar)
+    # trial habis waktu selalu dihitung tidak benar
+    jumlah_benar = sum(1 for t in trials if t.benar and not t.habis_waktu)
     trial_sah = sum(1 for t in trials if not t.habis_waktu)
 
     # Metrik waktu: hanya trial yang tidak habis waktu dan benar

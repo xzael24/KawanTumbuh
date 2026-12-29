@@ -180,3 +180,12 @@ def test_trial_habis_waktu_dihitung_untuk_minimum():
     trials = [Trial(5, 10000, False, True)] * 5
     assert analyze(1, trials)["jumlahTrial"] == 5
     assert config.MIN_TRIAL == 5
+
+
+def test_habis_waktu_benar_true_dihitung_tidak_benar():
+    trials = [Trial(1, 500, True, False)] * 3 + [Trial(2, 10000, True, True)] * 2
+    r = analyze(1, trials)
+    assert r["jumlahBenar"] == 3
+    assert r["akurasiPersen"] == 60
+    assert r["trialSah"] == 3
+    assert r["jumlahBermasalah"] == 2

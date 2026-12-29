@@ -58,9 +58,9 @@ def test_tidak_ada_field_terlarang():
         assert f not in r
 
 
-def test_habis_waktu_default_false():
+def test_habis_waktu_wajib_dikirim():
     req = {"level": 1, "sesi_tes": [{"jumlah_titik": 1, "rt_ms": 500, "benar": True}] * 5}
-    assert client.post("/analyze/dyscalculia", json=req).status_code == 200
+    assert_error(client.post("/analyze/dyscalculia", json=req), 400, "VALIDATION_ERROR")
 
 
 @pytest.mark.parametrize(

@@ -30,7 +30,7 @@ class TrialIn(BaseModel):
     jumlah_titik: int
     rt_ms: int
     benar: bool
-    habis_waktu: bool = False
+    habis_waktu: bool
 
 
 class DyscalculiaRequest(BaseModel):
