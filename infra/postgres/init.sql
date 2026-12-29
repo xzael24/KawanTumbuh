@@ -2,9 +2,8 @@
 -- Inisialisasi database KAWANTUMBUH.
 -- Dijalankan otomatis oleh image postgres HANYA saat volume pg_data masih kosong.
 --
--- Catatan: tabel aplikasi dibuat oleh TypeORM (synchronize=true saat
--- NODE_ENV=development). Setelah migrasi tersedia, set NODE_ENV=production
--- dan jalankan migrasi secara eksplisit.
+-- Catatan: tabel aplikasi dibuat oleh migrasi TypeORM yang dijalankan
+-- backend saat menyala.
 -- ---------------------------------------------------------------------------
 
 -- gen_random_uuid() untuk kolom UUID.

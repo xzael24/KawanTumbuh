@@ -1,6 +1,6 @@
 # Infra - Docker Compose KAWANTUMBUH
 
-Konfigurasi deployment untuk VPS Ubuntu. Semua komponen jalan di Docker,
+Konfigurasi deployment untuk server (VPS Ubuntu atau laptop). Semua komponen jalan di Docker,
 hanya NGINX yang membuka port ke internet.
 
 ```
@@ -12,8 +12,9 @@ nginx (edge network)
    │                                  │
    │                                  ├─ backend network ─► db :5432 (PostgreSQL)
    │                                  ├─ backend network ─► ai-dysgraphia :8002
-   │                                  ├─ backend network ─► ai-dyslexia :8003
-   │                                  └─ backend network ─► ai-dyscalculia :8004
+   │                                  ├─ backend network ─► ai-dyslexia :8006
+   │                                  ├─ backend network ─► ai-dyscalculia :8004
+   │                                  └─ backend network ─► ai-chatbot :8007
    └─ /healthz ─────────────────────► api :3000 /health
 ```
 
@@ -27,11 +28,13 @@ nginx (edge network)
 | `nginx/proxy_params.conf` | Header proxy standar |
 | `nginx/certs/` | Tempat `fullchain.pem` + `privkey.pem` untuk HTTPS |
 | `postgres/init.sql` | Extension PostgreSQL saat volume pertama kali dibuat |
+| `backup.sh` | Backup harian database dan foto |
 
 ## Prasyarat
 
 - Docker Engine 24+ dan Docker Compose v2 (`docker compose version`)
-- RAM minimal 2 GB (disarankan 4 GB karena image Python + scikit-learn)
+- RAM minimal 4 GB (model Whisper di service disleksia, batas 2 GB)
+- Build pertama butuh internet karena model Whisper diunduh saat build
 - Port 80 dan 443 bebas
 
 ## Menjalankan
@@ -39,9 +42,30 @@ nginx (edge network)
 ```bash
 cd infra
 cp .env.example .env
-# edit .env: ganti POSTGRES_PASSWORD, DATABASE_URL, dan JWT_SECRET
+# isi .env, lihat "Mengisi .env"
 docker compose up -d --build
 ```
+
+Tabel dibuat oleh migrasi saat backend menyala.
+
+## Mengisi .env
+
+`.env` tidak boleh di-commit.
+
+| Variabel | Isi |
+|---|---|
+| `POSTGRES_PASSWORD` | Wajib. `openssl rand -hex 24` (hex aman dipakai di `DATABASE_URL`) |
+| `JWT_SECRET` | Wajib. `openssl rand -hex 32` |
+| `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | Wajib di `NODE_ENV=production` agar pendaftaran lewat email dan lupa password bisa mengirim kode. `SMTP_PASS` berupa App Password Gmail |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_SERVER_CLIENT_ID` | Login Google, sama dengan `apps/api/.env` |
+| `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `FACEBOOK_REDIRECT_URI` | Login Facebook |
+| `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODELS`, `GEMINI_API_KEY` | Chatbot |
+| `CORS_ORIGINS` | Domain yang boleh mengakses API, jangan `*` di server |
+| `TUNNEL_TOKEN` | Hanya bila memakai profile `tunnel` |
+| `TREATMENT_DAILY_LOCK` | `true`; `false` hanya untuk demo |
+
+`POSTGRES_PASSWORD` hanya dipakai saat volume database pertama kali dibuat.
+Mengubahnya di `.env` sesudah itu tidak mengubah password di database.
 
 Cek status dan log:
 
@@ -75,8 +99,9 @@ curl -X POST http://localhost/api/v1/auth/login \
 | api | 3000 | - (lewat nginx) |
 | db | 5432 | - |
 | ai-dysgraphia | 8002 | - |
-| ai-dyslexia | 8003 | - |
+| ai-dyslexia | 8006 | - |
 | ai-dyscalculia | 8004 | - |
+| ai-chatbot | 8007 | - |
 | ai-sentiment (opsional) | 8005 | - |
 | minio (opsional) | 9000, 9001 | 127.0.0.1:9000, 127.0.0.1:9001 |
 | redis (opsional) | 6379 | - |
@@ -99,8 +124,9 @@ KAWANTUMBUH).
 | Object storage (volume / MinIO) | Volume `media_data` (default), MinIO via profile `storage` |
 | Job queue opsional | Redis via profile `queue` |
 | Disgrafia FastAPI `:8002` | Service `ai-dysgraphia` |
-| Disleksia FastAPI `:8003` | Service `ai-dyslexia` |
+| Disleksia FastAPI `:8006` | Service `ai-dyslexia` |
 | Diskalkulia FastAPI `:8004` | Service `ai-dyscalculia` |
+| Chatbot FastAPI `:8007` | Service `ai-chatbot` |
 | Sentimen FastAPI `:8005` (opsional) | Service `ai-sentiment`, profile `ai-sentiment` |
 | HTTP/REST internal / gRPC | HTTP/REST internal lewat network `backend`; gRPC belum dipakai |
 
@@ -139,6 +165,24 @@ MINIO_ENDPOINT=http://minio:9000
 REDIS_URL=redis://redis:6379
 ```
 
+## Cloudflare Tunnel
+
+Laptop server sudah menjalankan `cloudflared` sebagai service, jadi di sana
+profile `tunnel` **tidak dipakai**. Cukup tambahkan public hostname
+`api.kawantumbuh.web.id` ke `http://localhost:80` pada tunnel yang sudah ada.
+
+Untuk server yang belum punya `cloudflared`: isi `TUNNEL_TOKEN` di `.env`,
+arahkan public hostname di dashboard Cloudflare ke `http://nginx:80`, lalu:
+
+```bash
+docker compose --profile tunnel up -d
+```
+
+NGINX membaca IP pengunjung dari header `CF-Connecting-IP` bila request datang
+dari jaringan Docker. Di Docker Desktop, akses langsung ke port 80 juga datang
+dari jaringan itu, jadi header tersebut bisa dipalsukan untuk melewati batas
+request. Tutup port 80 dengan firewall bila server hanya diakses lewat tunnel.
+
 ## Perintah harian
 
 ```bash
@@ -164,24 +208,36 @@ docker compose down -v
 
 ## Backup dan restore
 
+`backup.sh` menyimpan database (`db-*.dump`) dan foto (`media-*.tgz`) ke
+`$HOME/kawantumbuh-backups` (ganti dengan `BACKUP_DIR`), lalu menghapus backup
+yang umurnya lebih dari 7 hari. Service `db` dan `api` harus sedang menyala.
+Folder backup berisi data anak, jadi jangan disalin ke dalam repo.
+
 ```bash
-# backup database
-docker compose exec -T db pg_dump -U kawantumbuh kawantumbuh > backup.sql
+./backup.sh
+# cron, tiap jam 02.00
+0 2 * * * /path/ke/infra/backup.sh
+```
 
-# restore
-cat backup.sql | docker compose exec -T db psql -U kawantumbuh -d kawantumbuh
+Di Windows jalankan lewat Git Bash, dijadwalkan dengan Task Scheduler.
 
-# backup media (volume)
-docker run --rm -v kawantumbuh_media_data:/data -v "$PWD":/backup alpine \
-  tar czf /backup/media.tar.gz -C /data .
+Memulihkan (jalankan di folder `infra`, di Linux atau Git Bash, bukan
+PowerShell). Data yang ada sekarang akan ditimpa.
+
+```bash
+export MSYS_NO_PATHCONV=1   # hanya berpengaruh di Git Bash
+B="$HOME/kawantumbuh-backups"
+docker compose stop api
+docker compose exec -T db sh -c 'pg_restore --clean --if-exists --no-owner --exit-on-error -U "$POSTGRES_USER" -d "$POSTGRES_DB"' < "$B/db-TANGGAL.dump"
+docker compose run --rm -T --no-deps api tar -C /data -xzf - < "$B/media-TANGGAL.tgz"
+docker compose start api
 ```
 
 ## Catatan penting
 
-1. **`NODE_ENV=development`** membuat TypeORM `synchronize` aktif sehingga tabel
-   dibuat otomatis. Setelah migrasi TypeORM tersedia, ubah ke `production` agar
-   skema tidak berubah otomatis.
-2. **Ganti `JWT_SECRET`** sebelum deploy. Nilai default hanya untuk lokal.
+1. **Skema database** hanya diubah oleh migrasi, dijalankan saat backend menyala.
+2. **`JWT_SECRET` dan `POSTGRES_PASSWORD`** wajib diisi; compose menolak jalan
+   tanpa keduanya.
 3. **HTTPS**: blok TLS di `nginx/conf.d/default.conf` masih dikomentari.
    Letakkan sertifikat di `nginx/certs/`, aktifkan blok tersebut, lalu
    `docker compose exec nginx nginx -t && docker compose restart nginx`.
@@ -191,8 +247,9 @@ docker run --rm -v kawantumbuh_media_data:/data -v "$PWD":/backup alpine \
    `start_period` healthcheck sudah disesuaikan.
 6. **Service sentiment** membutuhkan `services/ai/sentiment/models/sentiment_model.pkl`.
    Jalankan `python save_model.py` di folder tersebut sebelum mengaktifkan profile.
-7. **Service disleksia** saat ini membutuhkan `teks_asr` dari klien; pipeline ASR
-   belum tersedia di repo.
+7. **Service disleksia** mengenali suara dengan Whisper (`WHISPER_MODEL`, bawaan
+   `small`). Ganti ke `base` bila terlalu lambat, lalu
+   `docker compose up -d --build ai-dyslexia`.
 8. **Port database tidak dibuka ke host** demi keamanan. Gunakan
    `docker compose exec db psql ...` atau SSH tunnel bila perlu akses eksternal.
 
