@@ -10,7 +10,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
-import { AiService } from './ai.service.js';
+import { AiService, type UploadedImageFile } from './ai.service.js';
 import { ChatDto } from './dto/chat.dto.js';
 
 const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
@@ -27,7 +27,7 @@ export class AiController {
     }),
   )
   analyzeDysgraphia(
-    @UploadedFile() file?: Express.Multer.File,
+    @UploadedFile() file?: UploadedImageFile,
     @Body('mode') mode?: string,
   ): Promise<unknown> {
     if (!file) {

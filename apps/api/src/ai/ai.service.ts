@@ -8,6 +8,12 @@ import {
 import { ConfigService } from '@nestjs/config';
 import type { ChatDto } from './dto/chat.dto.js';
 
+export interface UploadedImageFile {
+  buffer: Buffer;
+  mimetype: string;
+  originalname: string;
+}
+
 const DEFAULT_TIMEOUT_MS = 60_000;
 
 @Injectable()
@@ -29,7 +35,7 @@ export class AiService {
   }
 
   async analyzeDysgraphia(
-    file: Express.Multer.File,
+    file: UploadedImageFile,
     mode?: string,
   ): Promise<unknown> {
     const baseUrl = this.getBaseUrl('AI_DYSGRAPHIA_URL');
