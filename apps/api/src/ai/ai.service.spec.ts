@@ -1,131 +1,30 @@
-import {
-  BadGatewayException,
-  GatewayTimeoutException,
-  HttpException,
-  ServiceUnavailableException,
-} from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AiService, type UploadedImageFile } from './ai.service.js';
+import { describe, expect, it, vi } from 'vitest';
+import { AiRejected } from './ai-client.js';
+import { AiService } from './ai.service.js';
+
+const png = { buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]), size: 9 };
 
 describe('AiService', () => {
-  const env: Record<string, string | undefined> = {
-    AI_DYSGRAPHIA_URL: 'http://ai-dysgraphia:8002/',
-    AI_CHATBOT_URL: 'http://ai-chatbot:8007/',
-    AI_TIMEOUT_MS: '5000',
-  };
-
-  let configService: ConfigService;
-  let service: AiService;
-  let fetchMock: ReturnType<typeof vi.fn>;
-
-  beforeEach(() => {
-    configService = {
-      get: vi.fn((key: string) => env[key]),
-    } as unknown as ConfigService;
-    service = new AiService(configService);
-    fetchMock = vi.fn();
-    vi.stubGlobal('fetch', fetchMock);
+  it('meneruskan foto dan mode', async () => {
+    const post = vi.fn().mockResolvedValue({ body: { label: null }, latencyMs: 1 });
+    await new AiService({ post } as never).analyzeDysgraphia(png, 'page');
+    const [key, path, form] = post.mock.calls[0];
+    expect([key, path]).toEqual(['AI_DYSGRAPHIA_URL', '/analyze/dysgraphia']);
+    expect((form as FormData).get('mode')).toBe('page');
   });
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it('forwards multipart image and optional mode to dysgraphia service', async () => {
-    const upstream = { label: 'Rendah Potensi Disgrafia', decisionThreshold: 0.6 };
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: vi.fn().mockResolvedValue(upstream),
-    });
-
-    const file: UploadedImageFile = {
-      buffer: Buffer.from('fake-image'),
-      mimetype: 'image/png',
-      originalname: 'sample.png',
-    };
-
-    const result = await service.analyzeDysgraphia(file, 'page');
-
-    expect(result).toEqual(upstream);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('http://ai-dysgraphia:8002/analyze/dysgraphia');
-    expect(init.method).toBe('POST');
-    expect(init.body).toBeInstanceOf(FormData);
-    const form = init.body as FormData;
-    expect(form.get('mode')).toBe('page');
-    expect(form.get('image')).toBeTruthy();
-  });
-
-  it('prefixes session_id with userId when forwarding chat request', async () => {
-    const upstream = { reply: 'Halo!', session_id: 'user-1:abc', mode: 'rag_fallback' };
-    fetchMock.mockResolvedValue({
-      ok: true,
-      json: vi.fn().mockResolvedValue(upstream),
-    });
-
-    const result = await service.chat('user-1', {
-      message: 'Apa itu disgrafia?',
-      session_id: 'abc',
-      user_context: { childAge: 8 },
-    });
-
-    expect(result).toEqual(upstream);
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('http://ai-chatbot:8007/chat');
-    expect(init.method).toBe('POST');
-    expect(JSON.parse(String(init.body))).toEqual({
-      message: 'Apa itu disgrafia?',
-      session_id: 'user-1:abc',
-      user_context: { childAge: 8 },
-    });
-  });
-
-  it('propagates upstream HTTP error status', async () => {
-    fetchMock.mockResolvedValue({
-      ok: false,
-      status: 422,
-      json: vi.fn().mockResolvedValue({ detail: 'Invalid image' }),
-    });
-
-    const file: UploadedImageFile = {
-      buffer: Buffer.from('bad'),
-      mimetype: 'image/png',
-      originalname: 'bad.png',
-    };
-
-    await expect(service.analyzeDysgraphia(file)).rejects.toBeInstanceOf(
-      HttpException,
-    );
-  });
-
-  it('throws GatewayTimeoutException on timeout', async () => {
-    const timeoutErr = new Error('The operation timed out.');
-    timeoutErr.name = 'TimeoutError';
-    fetchMock.mockRejectedValue(timeoutErr);
-
+  it('menolak file bukan JPG atau PNG tanpa memanggil layanan', async () => {
+    const post = vi.fn();
     await expect(
-      service.chat('user-1', { message: 'Halo' }),
-    ).rejects.toBeInstanceOf(GatewayTimeoutException);
+      new AiService({ post } as never).analyzeDysgraphia({ buffer: Buffer.from('GIF89a'), size: 6 }),
+    ).rejects.toMatchObject({ code: 'IMAGE_FORMAT', status: 415 });
+    expect(post).not.toHaveBeenCalled();
   });
 
-  it('throws BadGatewayException on network error', async () => {
-    fetchMock.mockRejectedValue(new Error('ECONNREFUSED'));
-
-    await expect(
-      service.chat('user-1', { message: 'Halo' }),
-    ).rejects.toBeInstanceOf(BadGatewayException);
-  });
-
-  it('throws ServiceUnavailableException when URL env is missing', async () => {
-    const emptyConfig = {
-      get: vi.fn(() => undefined),
-    } as unknown as ConfigService;
-    const localService = new AiService(emptyConfig);
-
-    await expect(
-      localService.chat('user-1', { message: 'Halo' }),
-    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+  it('4xx layanan disgrafia menjadi HANDWRITING_NOT_DETECTED', async () => {
+    const post = vi.fn().mockRejectedValue(new AiRejected(422, null));
+    await expect(new AiService({ post } as never).analyzeDysgraphia(png)).rejects.toMatchObject({
+      code: 'HANDWRITING_NOT_DETECTED',
+    });
   });
 });

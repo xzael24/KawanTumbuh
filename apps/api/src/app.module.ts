@@ -10,6 +10,7 @@ import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ChildrenModule } from './children/children.module.js';
 import { AccountModule } from './account/account.module.js';
+import { StorageModule } from './media/storage.module.js';
 import { AiModule } from './ai/ai.module.js';
 
 @Module({
@@ -26,6 +27,7 @@ import { AiModule } from './ai/ai.module.js';
     UsersModule,
     AuthModule,
     ChildrenModule,
+    StorageModule,
     AiModule,
     AccountModule,
   ],
