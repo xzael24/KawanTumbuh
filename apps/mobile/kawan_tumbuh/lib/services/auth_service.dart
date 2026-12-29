@@ -137,17 +137,41 @@ class AuthService {
     String? gender,
     DateTime? dateOfBirth,
     String? photoPath,
+    String? parentPin,
   }) async {
     final body = <String, dynamic>{};
     if (name != null) body['name'] = name;
     if (gender != null) body['gender'] = gender;
     if (dateOfBirth != null) body['dateOfBirth'] = dateOfBirth.toIso8601String();
     if (photoPath != null) body['photo'] = photoPath;
+    if (parentPin != null) body['parentPin'] = parentPin;
     await _authedRequest('PATCH', '/children/$childId', body: body);
   }
 
   Future<void> deleteChild({required String childId}) async {
     await _authedRequest('DELETE', '/children/$childId');
+  }
+
+  Future<List<Map<String, dynamic>>> getSocialAccounts() async {
+    try {
+      final access = await _storage.readAccess();
+      final res = await _client
+          .get(_uri('/auth/social'),
+              headers: {
+                'Content-Type': 'application/json',
+                if (access != null) 'Authorization': 'Bearer $access',
+              })
+          .timeout(const Duration(seconds: 10));
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body);
+        if (decoded is List) {
+          return decoded.map((e) => e as Map<String, dynamic>).toList();
+        }
+      }
+      return [];
+    } catch (_) {
+      return [];
+    }
   }
 
   Future<void> createChild({

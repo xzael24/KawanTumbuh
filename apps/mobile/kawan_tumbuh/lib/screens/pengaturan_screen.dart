@@ -481,11 +481,41 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
                 )),
               ),
               const SizedBox(height: 24),
-              _primaryBtn('Simpan PIN', () {
+              _primaryBtn('Simpan PIN', () async {
                 final pin = pinCtrls.map((c) => c.text).join();
                 if (pin.length < 4) return;
                 Navigator.pop(ctx);
-                _showComingSoon('Fitur ganti PIN segera hadir!');
+                try {
+                  final children = await authStore.getChildren();
+                  if (children.isNotEmpty) {
+                    final childId = children.first['id'] as String;
+                    await authStore.updateChild(
+                      childId: childId,
+                      parentPin: pin,
+                    );
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                        content: Text('PIN berhasil diperbarui!',
+                            style: GoogleFonts.quicksand(
+                                fontWeight: FontWeight.w600)),
+                        backgroundColor: const Color(0xFF5F8F8A),
+                        behavior: SnackBarBehavior.floating,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10)),
+                      ));
+                    }
+                  }
+                } catch (e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                      content: Text('Gagal menyimpan PIN: $e',
+                          style: GoogleFonts.quicksand(
+                              fontWeight: FontWeight.w600)),
+                      backgroundColor: Colors.red,
+                      behavior: SnackBarBehavior.floating,
+                    ));
+                  }
+                }
               }),
             ],
           ),
