@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AiService } from './ai.service.js';
+import { AiService, type UploadedImageFile } from './ai.service.js';
 
 describe('AiService', () => {
   const env: Record<string, string | undefined> = {
@@ -39,11 +39,11 @@ describe('AiService', () => {
       json: vi.fn().mockResolvedValue(upstream),
     });
 
-    const file = {
+    const file: UploadedImageFile = {
       buffer: Buffer.from('fake-image'),
       mimetype: 'image/png',
       originalname: 'sample.png',
-    } as Express.Multer.File;
+    };
 
     const result = await service.analyzeDysgraphia(file, 'page');
 
@@ -89,11 +89,11 @@ describe('AiService', () => {
       json: vi.fn().mockResolvedValue({ detail: 'Invalid image' }),
     });
 
-    const file = {
+    const file: UploadedImageFile = {
       buffer: Buffer.from('bad'),
       mimetype: 'image/png',
       originalname: 'bad.png',
-    } as Express.Multer.File;
+    };
 
     await expect(service.analyzeDysgraphia(file)).rejects.toBeInstanceOf(
       HttpException,
