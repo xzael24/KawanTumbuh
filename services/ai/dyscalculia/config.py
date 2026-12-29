@@ -1,7 +1,7 @@
 """Semua ambang dan konstanta layanan diskalkulia."""
 
 SERVICE_NAME = "dyscalculia"
-ENGINE_VERSION = "dyscalculia-2026-12-25"
+ENGINE_VERSION = "dyscalculia-2026-12-29"
 
 LEVELS = (1, 2, 3)
 
@@ -18,4 +18,9 @@ RT_MIN_MS, RT_MAX_MS = 0, 10000
 SUBITIZING_TITIK_MAX = 3
 COUNTING_TITIK_MIN = 4
 
-MIN_TRIAL = 5
+# Susunan sesi: tepat 6 soal menghitung benda dan 4 soal matematika
+TIPE_HITUNG = "hitung"
+TIPE_OPERASI = "operasi"
+N_HITUNG = 6
+N_OPERASI = 4
+MIN_TRIAL = N_HITUNG + N_OPERASI

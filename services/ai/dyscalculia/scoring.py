@@ -1,6 +1,7 @@
 """Fungsi murni diskalkulia (tanpa I/O).
 
-Layanan ini tidak menghitung nilai tes, nilai akhir, atau label risiko.
+Layanan tidak menyimpan bank soal, tidak menerima teks soal matematika, dan
+tidak menghitung nilai tes, nilai akhir, atau label risiko.
 """
 import math
 from dataclasses import dataclass
@@ -22,10 +23,15 @@ class ScoringError(Exception):
 
 @dataclass(frozen=True)
 class Trial:
-    jumlah_titik: int
+    tipe: str  # "hitung" (menghitung benda) atau "operasi" (soal matematika)
+    jumlah_titik: Optional[int]  # wajib untuk hitung, kosong untuk operasi
     rt_ms: int
     benar: bool
     habis_waktu: bool
+
+    @property
+    def hitung(self) -> bool:
+        return self.tipe == config.TIPE_HITUNG
 
 
 def round_half_up(x: float) -> int:
@@ -37,37 +43,55 @@ def batas_ms(level: int, jumlah_titik: int) -> int:
     return config.BATAS_DASAR_MS[level] + extra * config.BATAS_TAMBAHAN_MS[level]
 
 
+def batas_trial(level: int, t: Trial) -> Optional[int]:
+    """Batas waktu soal; None untuk soal operasi (tidak ada batas lambat)."""
+    return batas_ms(level, t.jumlah_titik) if t.hitung else None
+
+
 def alasan_bermasalah(level: int, t: Trial) -> Optional[str]:
     """Satu alasan saja, urut prioritas. Perbandingan memakai angka mentah."""
     if t.habis_waktu:
         return "habis_waktu"
     if not t.benar:
         return "salah"
-    if t.rt_ms > batas_ms(level, t.jumlah_titik):
+    if t.hitung and t.rt_ms > batas_ms(level, t.jumlah_titik):
         return "lambat"
     return None
 
 
+def _invalid(i: int, msg: str) -> ScoringError:
+    return ScoringError("TRIAL_INVALID", f"soal {i}: {msg}")
+
+
 def validate(level: int, trials: Sequence[Trial]) -> None:
+    # Urutan: LEVEL_INVALID, TRIALS_EMPTY, TRIAL_INVALID (isi soal),
+    # TRIALS_INSUFFICIENT, lalu TRIAL_INVALID (susunan 6 dan 4).
     if level not in config.LEVELS:
         raise ScoringError("LEVEL_INVALID", "level harus 1, 2, atau 3")
     if len(trials) == 0:
         raise ScoringError("TRIALS_EMPTY", "sesi_tes kosong")
     for i, t in enumerate(trials, start=1):
-        if not config.TITIK_MIN <= t.jumlah_titik <= config.TITIK_MAX:
-            raise ScoringError(
-                "TRIAL_INVALID",
-                f"soal {i}: jumlah_titik harus {config.TITIK_MIN} sampai {config.TITIK_MAX}",
-            )
+        if t.hitung:
+            if t.jumlah_titik is None or not config.TITIK_MIN <= t.jumlah_titik <= config.TITIK_MAX:
+                raise _invalid(
+                    i, f"jumlah_titik harus {config.TITIK_MIN} sampai {config.TITIK_MAX} untuk soal hitung"
+                )
+        elif t.jumlah_titik is not None:
+            raise _invalid(i, "jumlah_titik harus kosong untuk soal operasi")
         if not config.RT_MIN_MS <= t.rt_ms <= config.RT_MAX_MS:
-            raise ScoringError(
-                "TRIAL_INVALID",
-                f"soal {i}: rt_ms harus {config.RT_MIN_MS} sampai {config.RT_MAX_MS}",
-            )
+            raise _invalid(i, f"rt_ms harus {config.RT_MIN_MS} sampai {config.RT_MAX_MS}")
     if len(trials) < config.MIN_TRIAL:
         raise ScoringError(
             "TRIALS_INSUFFICIENT",
             f"minimal {config.MIN_TRIAL} trial, diterima {len(trials)}",
+        )
+    n_hitung = sum(1 for t in trials if t.hitung)
+    n_operasi = len(trials) - n_hitung
+    if n_hitung != config.N_HITUNG or n_operasi != config.N_OPERASI:
+        raise ScoringError(
+            "TRIAL_INVALID",
+            f"susunan harus {config.N_HITUNG} hitung dan {config.N_OPERASI} operasi, "
+            f"diterima {n_hitung} hitung dan {n_operasi} operasi",
         )
 
 
@@ -89,18 +113,19 @@ def analyze(level: int, trials: Sequence[Trial]) -> dict:
         hasil.append(
             {
                 "nomor": i,
-                "batasMs": batas_ms(level, t.jumlah_titik),
+                "tipe": t.tipe,
+                "batasMs": batas_trial(level, t),
                 "bermasalah": alasan is not None,
                 "alasan": alasan,
             }
         )
 
-    # trial habis waktu selalu dihitung tidak benar
+    # jumlahBenar, trialSah, akurasiPersen: semua soal; habis waktu selalu tidak benar
     jumlah_benar = sum(1 for t in trials if t.benar and not t.habis_waktu)
     trial_sah = sum(1 for t in trials if not t.habis_waktu)
 
-    # Metrik waktu: hanya trial yang tidak habis waktu dan benar
-    waktu = [t for t in trials if not t.habis_waktu and t.benar]
+    # Metrik waktu: hanya soal hitung yang benar dan tidak habis waktu
+    waktu = [t for t in trials if t.hitung and t.benar and not t.habis_waktu]
     pts = [t.jumlah_titik for t in waktu]
     rts = [t.rt_ms for t in waktu]
     rata = round_half_up(sum(rts) / len(rts)) if rts else None
@@ -108,33 +133,46 @@ def analyze(level: int, trials: Sequence[Trial]) -> dict:
     sub = [(p, r) for p, r in zip(pts, rts) if p <= config.SUBITIZING_TITIK_MAX]
     cnt = [(p, r) for p, r in zip(pts, rts) if p >= config.COUNTING_TITIK_MIN]
 
-    # detail: hanya hal yang terjadi
+    def hitung_alasan(tipe_hitung: bool, alasan: str, titik=None) -> int:
+        total = 0
+        for h, t in zip(hasil, trials):
+            if t.hitung != tipe_hitung or h["alasan"] != alasan:
+                continue
+            if titik == "sub" and t.jumlah_titik > config.SUBITIZING_TITIK_MAX:
+                continue
+            if titik == "cnt" and t.jumlah_titik < config.COUNTING_TITIK_MIN:
+                continue
+            total += 1
+        return total
+
+    habis_h = hitung_alasan(True, "habis_waktu")
+    salah_h = hitung_alasan(True, "salah")
+    lambat_sub = hitung_alasan(True, "lambat", "sub")
+    lambat_cnt = hitung_alasan(True, "lambat", "cnt")
+    habis_o = hitung_alasan(False, "habis_waktu")
+    salah_o = hitung_alasan(False, "salah")
+
+    # detail: hanya hal yang terjadi, urutan tetap
     detail = []
-    habis = sum(1 for h, t in zip(hasil, trials) if h["alasan"] == "habis_waktu")
-    salah = sum(1 for h in hasil if h["alasan"] == "salah")
-    lambat_sub = sum(
-        1
-        for h, t in zip(hasil, trials)
-        if h["alasan"] == "lambat" and t.jumlah_titik <= config.SUBITIZING_TITIK_MAX
-    )
-    lambat_cnt = sum(
-        1
-        for h, t in zip(hasil, trials)
-        if h["alasan"] == "lambat" and t.jumlah_titik >= config.COUNTING_TITIK_MIN
-    )
-    if habis:
-        detail.append(f"Waktu habis di {habis} dari {n} soal")
-    if salah:
-        detail.append(f"Salah menjawab {salah} dari {n} soal")
+    if habis_h:
+        detail.append(f"Waktu habis di {habis_h} dari {config.N_HITUNG} soal menghitung benda")
+    if salah_h:
+        detail.append(f"Salah menghitung benda di {salah_h} dari {config.N_HITUNG} soal")
     if lambat_sub:
         detail.append(f"Lambat mengenali 1 sampai 3 titik ({lambat_sub} soal)")
     if lambat_cnt:
         detail.append(f"Lambat menghitung 4 sampai 9 titik ({lambat_cnt} soal)")
+    if habis_o:
+        detail.append(f"Waktu habis di {habis_o} dari {config.N_OPERASI} soal matematika")
+    if salah_o:
+        detail.append(f"Salah menjawab {salah_o} dari {config.N_OPERASI} soal matematika")
 
     return {
         "level": level,
         "jumlahTrial": n,
         "jumlahBermasalah": sum(1 for h in hasil if h["bermasalah"]),
+        "bermasalahHitung": sum(1 for h, t in zip(hasil, trials) if h["bermasalah"] and t.hitung),
+        "bermasalahOperasi": sum(1 for h, t in zip(hasil, trials) if h["bermasalah"] and not t.hitung),
         "trial": hasil,
         "jumlahBenar": jumlah_benar,
         "trialSah": trial_sah,

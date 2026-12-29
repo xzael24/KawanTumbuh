@@ -1,5 +1,5 @@
 import time
-from typing import List
+from typing import List, Literal, Optional
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -27,7 +27,8 @@ def error_response(status: int, code: str, message: str) -> JSONResponse:
 
 
 class TrialIn(BaseModel):
-    jumlah_titik: int
+    tipe: Literal["hitung", "operasi"]
+    jumlah_titik: Optional[int] = None
     rt_ms: int
     benar: bool
     habis_waktu: bool
@@ -70,7 +71,7 @@ def health():
 def analyze_dyscalculia(req: DyscalculiaRequest):
     start = time.perf_counter()
     trials = [
-        scoring.Trial(t.jumlah_titik, t.rt_ms, t.benar, t.habis_waktu)
+        scoring.Trial(t.tipe, t.jumlah_titik, t.rt_ms, t.benar, t.habis_waktu)
         for t in req.sesi_tes
     ]
     try:
