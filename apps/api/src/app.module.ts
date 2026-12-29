@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller.js';
-import { AppService } from './app.service.js';
+import { HealthController } from './health/health.controller.js';
 import { validateEnv } from './common/env.validation.js';
 import { migrations } from './database/migrations/index.js';
 import { UsersModule } from './users/users.module.js';
@@ -26,7 +26,6 @@ import { AiModule } from './ai/ai.module.js';
     ChildrenModule,
     AiModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
+  controllers: [AppController, HealthController],
 })
 export class AppModule {}
