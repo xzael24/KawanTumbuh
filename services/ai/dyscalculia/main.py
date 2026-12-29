@@ -1,63 +1,85 @@
-from fastapi import FastAPI
-from pydantic import BaseModel
+import time
 from typing import List
-import numpy as np
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+import config
+import scoring
 
 app = FastAPI(title="KAWANTUMBUH - Dyscalculia RT Screener")
 
-@app.get("/health")
-def health():
-    return {"status": "ok", "service": "dyscalculia"}
+ERROR_STATUS = {
+    "TRIALS_EMPTY": 400,
+    "LEVEL_INVALID": 400,
+    "TRIAL_INVALID": 400,
+    "TRIALS_INSUFFICIENT": 422,
+}
 
-# Skema data JSON yang diterima dari NestJS
-class SessionData(BaseModel):
+
+def error_response(status: int, code: str, message: str) -> JSONResponse:
+    return JSONResponse(
+        status_code=status, content={"detail": {"code": code, "message": message}}
+    )
+
+
+class TrialIn(BaseModel):
     jumlah_titik: int
     rt_ms: int
     benar: bool
+    habis_waktu: bool
+
 
 class DyscalculiaRequest(BaseModel):
-    sesi_tes: List[SessionData]
-    kelas_sd: int
+    level: int
+    sesi_tes: List[TrialIn]
+
+
+@app.exception_handler(RequestValidationError)
+def on_validation_error(request: Request, exc: RequestValidationError):
+    # Hanya lokasi field yang dilaporkan, nilai input tidak diulang.
+    lokasi = ", ".join(
+        ".".join(str(p) for p in e.get("loc", ()) if p != "body") or "body"
+        for e in exc.errors()[:5]
+    )
+    return error_response(400, "VALIDATION_ERROR", f"Input tidak valid: {lokasi}")
+
+
+@app.exception_handler(StarletteHTTPException)
+def on_http_error(request: Request, exc: StarletteHTTPException):
+    if isinstance(exc.detail, dict) and "code" in exc.detail:
+        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+    code = {404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED"}.get(exc.status_code, "HTTP_ERROR")
+    return error_response(exc.status_code, code, str(exc.detail))
+
+
+@app.exception_handler(Exception)
+def on_unhandled(request: Request, exc: Exception):
+    return error_response(500, "INTERNAL_ERROR", "Terjadi kesalahan internal")
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok", "service": config.SERVICE_NAME}
+
 
 @app.post("/analyze/dyscalculia")
-async def analyze_dyscalculia(req: DyscalculiaRequest):
-    n = len(req.sesi_tes)
-    if n == 0:
-        return {"error": "Data sesi tes kosong"}
-
-    # Ekstraksi array untuk perhitungan NumPy
-    x_titik = np.array([d.jumlah_titik for d in req.sesi_tes])
-    y_rt = np.array([d.rt_ms for d in req.sesi_tes])
-    
-    # 1. Regresi Linear untuk mendapatkan Subitizing Slope (Kemiringan kurva)
-    # np.polyfit mengembalikan [slope, intercept]
-    slope, _ = np.polyfit(x_titik, y_rt, 1)
-    
-    # 2. Hitung Rata-rata RT dan Akurasi
-    avg_rt = np.mean(y_rt)
-    benar_count = sum([1 for d in req.sesi_tes if d.benar])
-    akurasi = (benar_count / n) * 100
-
-    # 3. Rule-Based Cutoff berdasarkan Kelas SD
-    batas_rt = {1: 2000, 2: 1800, 3: 1600, 4: 1500, 5: 1400, 6: 1300}.get(req.kelas_sd, 1600)
-    batas_slope = 220 if req.kelas_sd <= 2 else 180
-
-    indikasi = []
-    if slope > batas_slope:
-        indikasi.append(f"Kurva slope curam ({int(slope)} ms/titik) - Indikasi menghitung manual")
-    if avg_rt > batas_rt:
-        indikasi.append(f"Waktu reaksi lambat (Rata-rata {int(avg_rt)} ms)")
-    if akurasi < 75:
-        indikasi.append(f"Sering salah menghitung jumlah titik (Akurasi {int(akurasi)}%)")
-
+def analyze_dyscalculia(req: DyscalculiaRequest):
+    start = time.perf_counter()
+    trials = [
+        scoring.Trial(t.jumlah_titik, t.rt_ms, t.benar, t.habis_waktu)
+        for t in req.sesi_tes
+    ]
+    try:
+        hasil = scoring.analyze(req.level, trials)
+    except scoring.ScoringError as e:
+        return error_response(ERROR_STATUS[e.code], e.code, e.message)
     return {
-        "subitizingSlopeMs": int(round(slope)),
-        "rataRataRtMs": int(round(avg_rt)),
-        "akurasiPersen": int(round(akurasi)),
-        "status": "RISIKO DISKALKULIA" if len(indikasi) > 0 else "NORMAL",
-        "detail": indikasi
+        "service": config.SERVICE_NAME,
+        "engineVersion": config.ENGINE_VERSION,
+        "latencyMs": int((time.perf_counter() - start) * 1000),
+        **hasil,
     }
-
-# Cara menjalankan server di terminal (Gunakan port berbeda, misal 8001):
-# cd KAWANTUMBUH/services/ai/dyscalculia
-# uvicorn main:app --port 8001 --reload

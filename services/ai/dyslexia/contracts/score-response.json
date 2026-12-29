@@ -1,0 +1,15 @@
+{
+  "service": "dyslexia",
+  "engineVersion": "dyslexia-2026-12-25+whisper-small-int8",
+  "latencyMs": 1,
+  "level": 1,
+  "wer": 18.8,
+  "cer": 5.0,
+  "cwpm": 19.5,
+  "pauseRatio": 25.0,
+  "hesitationCount": 2,
+  "durasiBacaDetik": 40.0,
+  "bacaDieja": false,
+  "jumlahIndikator": 1,
+  "detail": ["Kecepatan baca benar rendah (CWPM 19.5 < 25)"]
+}

@@ -1,0 +1,9 @@
+{
+  "level": 1,
+  "rekaman": [
+    { "kataTarget": 8, "kataBenar": 6, "kesalahanKata": 2, "hurufTarget": 40, "kesalahanHuruf": 3,
+      "sisipanKata": 0, "durasiBacaDetik": 20, "diamDetik": 6, "hesitationCount": 1 },
+    { "kataTarget": 8, "kataBenar": 7, "kesalahanKata": 1, "hurufTarget": 40, "kesalahanHuruf": 1,
+      "sisipanKata": 0, "durasiBacaDetik": 20, "diamDetik": 4, "hesitationCount": 1 }
+  ]
+}

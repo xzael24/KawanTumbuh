@@ -1,0 +1,6 @@
+{
+  "detail": {
+    "code": "RECORDINGS_INVALID",
+    "message": "rekaman harus tepat 2 objek"
+  }
+}
