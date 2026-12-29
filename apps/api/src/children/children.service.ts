@@ -6,6 +6,9 @@ import { AppError } from '../common/app-error.js';
 import { hashPassword, verifyPassword } from '../common/crypto.util.js';
 import { SessionStatus } from '../common/enums.js';
 import { jakartaDate } from '../common/time.js';
+import { MediaAsset } from '../media/entities/media-asset.entity.js';
+import { planChildFileRemoval } from '../media/media-files.js';
+import { StorageService } from '../media/storage.service.js';
 import { ageInMonths, levelForAge } from '../scoring/age.js';
 import { ScreeningSession } from '../screenings/entities/screening-session.entity.js';
 import { User } from '../users/entities/user.entity.js';
@@ -50,6 +53,8 @@ export class ChildrenService {
     @InjectRepository(ScreeningSession) private readonly sessions: Repository<ScreeningSession>,
     @InjectDataSource() private readonly dataSource: DataSource,
     private readonly identity: IdentityService,
+    @InjectRepository(MediaAsset) private readonly media: Repository<MediaAsset>,
+    private readonly storage: StorageService,
   ) {}
 
   async create(userId: string, dto: CreateChildDto): Promise<ChildView> {
@@ -104,6 +109,9 @@ export class ChildrenService {
   }
 
   async remove(userId: string, id: string): Promise<void> {
+    await this.findOwned(userId, id);
+    // Baris database dihapus dulu, baru filenya.
+    const removeFiles = await planChildFileRemoval(this.media, this.storage, id);
     await this.dataSource.transaction(async (manager) => {
       const children = manager.getRepository(Child);
       const child = await children.findOne({ where: { id, userId }, lock: { mode: 'pessimistic_write' } });
@@ -126,6 +134,7 @@ export class ChildrenService {
         await users.update({ id: userId }, { activeChildId: next?.id ?? null });
       }
     });
+    await removeFiles();
   }
 
   async setPin(userId: string, id: string, dto: SetPinDto): Promise<void> {

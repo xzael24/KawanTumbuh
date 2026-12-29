@@ -20,12 +20,16 @@ async function setup() {
     { userId: 'u1', provider: SocialProvider.GOOGLE, providerUserId: 'g-1' },
   ]);
   const identity = new IdentityService(users as never, social as never);
+  const media = memoryRepo();
+  const storage = { delete: vi.fn(async (_key: string) => undefined) };
   const service = new ChildrenService(
     children as never,
     users as never,
     sessions as never,
     fakeDataSource([[Child, children], [User, users], [ScreeningSession, sessions]]) as never,
     identity,
+    media as never,
+    storage as never,
   );
   const account = new AccountService(
     new UsersService(users as never),
@@ -35,6 +39,8 @@ async function setup() {
     sessions as never,
     social as never,
     memoryRepo() as never,
+    media as never,
+    storage as never,
   );
   const child = await service.create('u1', {
     name: 'Bima',
@@ -42,7 +48,7 @@ async function setup() {
     dateOfBirth: `${new Date().getFullYear() - 8}-01-01`,
     parentPin: '1234',
   });
-  return { service, account, users, children, sessions, child };
+  return { service, account, users, children, sessions, child, storage };
 }
 
 let s: Awaited<ReturnType<typeof setup>>;
@@ -168,6 +174,11 @@ describe('kepemilikan dan keadaan khusus', () => {
       code: 'SESSION_IN_PROGRESS',
       details: { sessionId: 's1' },
     });
+  });
+
+  it('menghapus anak menghapus folder filenya', async () => {
+    await s.service.remove('u1', s.child.id);
+    expect(s.storage.delete).toHaveBeenCalledWith(`children/${s.child.id}`);
   });
 
   it('umur di luar batas ditolak', async () => {

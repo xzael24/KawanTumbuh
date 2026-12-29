@@ -11,6 +11,9 @@ import { AppError } from '../common/app-error.js';
 import { hashPassword, verifyPassword } from '../common/crypto.util.js';
 import { SessionStatus } from '../common/enums.js';
 import { jakartaDate } from '../common/time.js';
+import { MediaAsset } from '../media/entities/media-asset.entity.js';
+import { planChildFileRemoval } from '../media/media-files.js';
+import { StorageService } from '../media/storage.service.js';
 import { ageInMonths, levelForAge, MAX_AGE_MONTHS } from '../scoring/age.js';
 import { ScreeningSession } from '../screenings/entities/screening-session.entity.js';
 import { User } from '../users/entities/user.entity.js';
@@ -29,6 +32,8 @@ export class AccountService {
     @InjectRepository(ScreeningSession) private readonly sessions: Repository<ScreeningSession>,
     @InjectRepository(SocialAccount) private readonly socialAccounts: Repository<SocialAccount>,
     @InjectRepository(RefreshToken) private readonly refreshTokens: Repository<RefreshToken>,
+    @InjectRepository(MediaAsset) private readonly media: Repository<MediaAsset>,
+    private readonly storage: StorageService,
   ) {}
 
   async profile(userId: string) {
@@ -95,7 +100,12 @@ export class AccountService {
 
   async deleteAccount(userId: string, dto: ConfirmIdentityDto): Promise<void> {
     await this.identity.confirm(userId, dto);
+    const children = await this.children.find({ where: { userId } });
+    const removals = await Promise.all(
+      children.map((child) => planChildFileRemoval(this.media, this.storage, child.id)),
+    );
     // Anak, sesi, progres, dan token ikut terhapus lewat ON DELETE CASCADE.
     await this.users.delete({ id: userId });
+    for (const removeFiles of removals) await removeFiles();
   }
 }
