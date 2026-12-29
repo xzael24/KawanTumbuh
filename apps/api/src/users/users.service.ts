@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
+import { AppError } from '../common/app-error.js';
 import { hashPassword } from '../common/crypto.util.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
 import { UpdateUserDto } from './dto/update-user.dto.js';
@@ -20,6 +21,10 @@ export interface PublicUser {
 }
 
 const UNIQUE_VIOLATION = '23505';
+
+const emailTaken = () =>
+  new AppError(409, 'EMAIL_TAKEN', 'Email sudah digunakan, gunakan email lain atau masuk');
+const usernameTaken = () => new AppError(409, 'USERNAME_TAKEN', 'Username sudah digunakan');
 
 function isUniqueViolation(error: unknown): boolean {
   if (!(error instanceof QueryFailedError)) {
@@ -52,11 +57,11 @@ export class UsersService {
     const email = dto.email.trim().toLowerCase();
 
     if (await this.existsByEmail(email)) {
-      throw new ConflictException('Email sudah terdaftar');
+      throw emailTaken();
     }
 
     if (await this.existsByUsername(dto.username)) {
-      throw new ConflictException('Username sudah digunakan');
+      throw usernameTaken();
     }
 
     const user = this.usersRepository.create({
@@ -64,24 +69,17 @@ export class UsersService {
       email,
       password: hashPassword(dto.password),
       terms_accepted_at: new Date(),
+      emailVerifiedAt: null,
     });
 
     try {
       return await this.usersRepository.save(user);
     } catch (error) {
       if (isUniqueViolation(error)) {
-        throw new ConflictException('Email atau username sudah digunakan');
+        throw (await this.existsByEmail(email)) ? emailTaken() : usernameTaken();
       }
       throw error;
     }
-  }
-
-  async findAll(): Promise<PublicUser[]> {
-    const users = await this.usersRepository.find({
-      order: { created_at: 'DESC' },
-    });
-
-    return users.map((user) => UsersService.toPublic(user));
   }
 
   async findById(id: string): Promise<User> {
@@ -155,14 +153,10 @@ export class UsersService {
     }
   }
 
-  async updatePassword(email: string, plainPassword: string): Promise<void> {
-    const user = await this.findByEmail(email);
-    if (!user) {
-      throw new NotFoundException('User tidak ditemukan');
-    }
-
-    user.password = hashPassword(plainPassword);
-    await this.usersRepository.save(user);
+  /** Ubah kolom tertentu dan samakan objek di memori. */
+  async save(user: User, changes: Partial<Pick<User, 'password' | 'emailVerifiedAt'>>): Promise<void> {
+    Object.assign(user, changes);
+    await this.usersRepository.update({ id: user.id }, changes);
   }
 
   async remove(id: string): Promise<void> {

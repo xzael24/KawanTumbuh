@@ -18,7 +18,7 @@ export class User {
   @Column({ type: 'varchar', length: 50, unique: true })
   username: string;
 
-  @Column({ type: 'varchar', length: 50, unique: true })
+  @Column({ type: 'varchar', length: 255, unique: true })
   email: string;
 
   // Menyimpan hash scrypt (bukan password asli), butuh panjang > 100 karakter.
@@ -27,6 +27,9 @@ export class User {
 
   @Column({ name: 'terms_accepted_at', type: 'timestamp' })
   terms_accepted_at: Date;
+
+  @Column({ name: 'email_verified_at', type: 'timestamptz', nullable: true })
+  emailVerifiedAt: Date | null;
 
   @CreateDateColumn({ name: 'created_at' })
   created_at: Date;

@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   UseGuards,
@@ -34,7 +35,7 @@ export class ChildrenController {
   @Get(':id')
   findOne(
     @CurrentUser('sub') userId: string,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<Child> {
     return this.childrenService.findOne(userId, id);
   }
@@ -42,7 +43,7 @@ export class ChildrenController {
   @Patch(':id')
   update(
     @CurrentUser('sub') userId: string,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: UpdateChildDto,
   ): Promise<Child> {
     return this.childrenService.update(userId, id, dto);
@@ -52,7 +53,7 @@ export class ChildrenController {
   @HttpCode(204)
   async remove(
     @CurrentUser('sub') userId: string,
-    @Param('id') id: string,
+    @Param('id', ParseUUIDPipe) id: string,
   ): Promise<void> {
     await this.childrenService.remove(userId, id);
   }

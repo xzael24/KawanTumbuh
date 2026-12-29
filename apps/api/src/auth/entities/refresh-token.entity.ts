@@ -10,6 +10,7 @@ import {
 import { User } from '../../users/entities/user.entity.js';
 
 @Entity('refresh_tokens')
+@Index('IDX_refresh_tokens_user_active', ['userId'], { where: '"revoked_at" IS NULL' })
 export class RefreshToken {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -26,6 +27,10 @@ export class RefreshToken {
 
   @Column({ name: 'revoked_at', type: 'timestamp', nullable: true })
   revokedAt: Date | null;
+
+  /** Hanya diisi oleh rotasi /auth/refresh; dasar kelonggaran 30 detik. */
+  @Column({ name: 'rotated_at', type: 'timestamptz', nullable: true })
+  rotatedAt: Date | null;
 
   @Column({ name: 'user_agent', type: 'varchar', length: 500, nullable: true })
   userAgent: string | null;

@@ -91,6 +91,7 @@ describe('socialLogin facebook code', () => {
 
     const users = {
       findByEmail: vi.fn().mockResolvedValue(null),
+      existsByUsername: vi.fn().mockResolvedValue(false),
       findById: vi.fn().mockResolvedValue({ id: 'u-1', username: 'fb_user', email: 'fb@test.com' }),
       create: vi.fn().mockResolvedValue({ id: 'u-1', username: 'fb_user', email: 'fb@test.com' }),
     };

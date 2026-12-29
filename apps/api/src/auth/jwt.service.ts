@@ -6,6 +6,8 @@ export interface JwtPayload {
   sub: string;
   username: string;
   email: string;
+  /** id baris refresh_tokens perangkat ini; token lama tidak memilikinya. */
+  sid?: string;
   iat: number;
   exp: number;
 }
@@ -14,6 +16,7 @@ interface SignPayload {
   sub: string;
   username: string;
   email: string;
+  sid?: string;
 }
 
 function toBase64Url(value: string | Buffer): string {
@@ -52,7 +55,7 @@ export class JwtService {
   constructor(private readonly config: ConfigService) {}
 
   private get secret(): string {
-    return this.config.get<string>('JWT_SECRET') ?? 'kawantumbuh-dev-secret-change-me';
+    return this.config.getOrThrow<string>('JWT_SECRET');
   }
 
   get ttlSeconds(): number {

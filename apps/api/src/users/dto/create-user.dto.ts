@@ -14,7 +14,8 @@ export class CreateUserDto {
   @MaxLength(50)
   username: string;
 
-  @IsEmail()
+  @IsEmail({}, { message: 'Format email tidak valid' })
+  @MaxLength(255, { message: 'Email maksimal 255 karakter' })
   email: string;
 
   @IsString()

@@ -4,7 +4,6 @@ import {
   Delete,
   Get,
   HttpCode,
-  Param,
   Patch,
   UseGuards,
 } from '@nestjs/common';
@@ -17,14 +16,6 @@ import { PublicUser, UsersService } from './users.service.js';
 @UseGuards(JwtAuthGuard)
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
-
-  /**
-   * TODO: batasi ke role admin ketika sistem role sudah ada.
-   */
-  @Get()
-  findAll(): Promise<PublicUser[]> {
-    return this.usersService.findAll();
-  }
 
   @Get('me')
   async findMe(@CurrentUser('sub') userId: string): Promise<PublicUser> {
@@ -44,11 +35,5 @@ export class UsersController {
   @HttpCode(204)
   async removeMe(@CurrentUser('sub') userId: string): Promise<void> {
     await this.usersService.remove(userId);
-  }
-
-  @Get(':id')
-  async findOne(@Param('id') id: string): Promise<PublicUser> {
-    const user = await this.usersService.findById(id);
-    return UsersService.toPublic(user);
   }
 }

@@ -16,3 +16,9 @@ logs/
 # OS
 .DS_Store
 Thumbs.db
+
+# TypeScript
+*.tsbuildinfo
+
+# Penyimpanan file lokal
+storage/
