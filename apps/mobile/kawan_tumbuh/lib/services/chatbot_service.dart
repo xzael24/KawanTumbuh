@@ -1,40 +1,39 @@
 import 'dart:convert';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import '../core/api_config.dart';
+import 'auth_store.dart';
+import 'token_storage.dart';
 
 class ChatbotService {
   ChatbotService._();
   static final ChatbotService instance = ChatbotService._();
 
-  static const String _override =
-      String.fromEnvironment('API_BASE_URL');
+  final http.Client _client = http.Client();
+  final TokenStorage _tokenStorage = TokenStorage();
 
-  // Port 8003 — service AI chatbot (Sprout)
-  static String get _baseUrl {
-    if (_override.isNotEmpty) {
-      final uri = Uri.parse(_override);
-      // Pakai host yang sama dengan API_BASE_URL, ganti port ke 8003
-      return '${uri.scheme}://${uri.host}:8003';
-    }
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://localhost:8003';
-    }
-    return 'http://localhost:8003';
+  Future<String> _getAccessToken() async {
+    final inMemory = authStore.session?.accessToken;
+    if (inMemory != null && inMemory.isNotEmpty) return inMemory;
+    final stored = await _tokenStorage.readAccess();
+    if (stored != null && stored.isNotEmpty) return stored;
+    throw Exception('Sesi login tidak ditemukan. Silakan login kembali.');
   }
 
-  final http.Client _client = http.Client();
-
-  /// Kirim pesan ke Sprout, dapat balasan teks.
+  /// Kirim pesan ke Sprout lewat backend NestJS, dapat balasan teks.
   /// [sessionId] dipakai untuk menyimpan konteks percakapan di server.
   Future<String> sendMessage({
     required String message,
     required String sessionId,
   }) async {
-    final uri = Uri.parse('$_baseUrl/chat');
+    final uri = Uri.parse('${ApiConfig.baseUrl}/ai/chat');
+    final token = await _getAccessToken();
     final res = await _client
         .post(
           uri,
-          headers: {'Content-Type': 'application/json'},
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer $token',
+          },
           body: jsonEncode({
             'message': message,
             'session_id': sessionId,
@@ -42,7 +41,7 @@ class ChatbotService {
         )
         .timeout(const Duration(seconds: 30));
 
-    if (res.statusCode == 200) {
+    if (res.statusCode == 200 || res.statusCode == 201) {
       final data = jsonDecode(res.body) as Map<String, dynamic>;
       return data['reply'] as String? ?? '...';
     } else {

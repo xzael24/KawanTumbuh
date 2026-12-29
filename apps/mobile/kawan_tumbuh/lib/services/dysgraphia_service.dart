@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
-import 'dart:convert';
+import '../core/api_config.dart';
+import 'auth_store.dart';
+import 'token_storage.dart';
 
 class DysgraphiaResult {
   final String label;
@@ -51,30 +53,25 @@ class DysgraphiaService {
   DysgraphiaService._();
   static final DysgraphiaService instance = DysgraphiaService._();
 
-  static const String _override =
-      String.fromEnvironment('API_BASE_URL');
+  final TokenStorage _tokenStorage = TokenStorage();
 
-  static String get _baseUrl {
-    if (_override.isNotEmpty) {
-      final uri = Uri.parse(_override);
-      // adb reverse sudah terpasang — pakai localhost langsung
-      // berlaku untuk emulator maupun device fisik via USB
-      return '${uri.scheme}://${uri.host}:8002';
-    }
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://localhost:8002';
-    }
-    return 'http://localhost:8002';
+  Future<String> _getAccessToken() async {
+    final inMemory = authStore.session?.accessToken;
+    if (inMemory != null && inMemory.isNotEmpty) return inMemory;
+    final stored = await _tokenStorage.readAccess();
+    if (stored != null && stored.isNotEmpty) return stored;
+    throw Exception('Sesi login tidak ditemukan. Silakan login kembali.');
   }
 
-  /// Kirim foto tulisan ke service AI dysgraphia.
+  /// Kirim foto tulisan ke backend NestJS (gateway ke AI dysgraphia).
   /// [imagePath] = path file gambar dari kamera/galeri.
   /// [mode] = 'auto' (default), 'strip', atau 'page'.
   Future<DysgraphiaResult> analyze({
     required String imagePath,
     String mode = 'auto',
   }) async {
-    final uri = Uri.parse('$_baseUrl/analyze/dysgraphia');
+    final uri = Uri.parse('${ApiConfig.baseUrl}/ai/dysgraphia');
+    final token = await _getAccessToken();
     final file = File(imagePath);
 
     // Tentukan content type berdasarkan ekstensi file
@@ -88,6 +85,7 @@ class DysgraphiaService {
     };
 
     final request = http.MultipartRequest('POST', uri)
+      ..headers['Authorization'] = 'Bearer $token'
       ..fields['mode'] = mode
       ..files.add(await http.MultipartFile.fromPath(
         'image',
@@ -99,7 +97,7 @@ class DysgraphiaService {
         await request.send().timeout(const Duration(seconds: 60));
     final response = await http.Response.fromStream(streamedResponse);
 
-    if (response.statusCode == 200) {
+    if (response.statusCode == 200 || response.statusCode == 201) {
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       return DysgraphiaResult.fromJson(data);
     } else {

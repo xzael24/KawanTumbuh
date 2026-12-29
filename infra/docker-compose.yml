@@ -74,6 +74,8 @@ services:
         condition: service_healthy
       ai-dyscalculia:
         condition: service_healthy
+      ai-chatbot:
+        condition: service_healthy
     environment:
       TZ: ${TZ:-Asia/Jakarta}
       NODE_ENV: ${NODE_ENV:-development}
@@ -86,6 +88,7 @@ services:
       AI_DYSGRAPHIA_URL: http://ai-dysgraphia:8002
       AI_DYSLEXIA_URL: http://ai-dyslexia:8003
       AI_DYSCALCULIA_URL: http://ai-dyscalculia:8004
+      AI_CHATBOT_URL: http://ai-chatbot:8006
       AI_SENTIMENT_URL: ${AI_SENTIMENT_URL:-}
       AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-60000}
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
@@ -218,6 +221,39 @@ services:
           "python",
           "-c",
           "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/health', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+
+  # -------------------------------------------------------------------------
+  # AI service: chatbot (RAG Sprout)
+  # -------------------------------------------------------------------------
+  ai-chatbot:
+    <<: *default-restart
+    build:
+      context: ../services/ai/chatbot
+      dockerfile: Dockerfile
+    image: kawantumbuh/ai-chatbot:local
+    container_name: kawantumbuh-ai-chatbot
+    environment:
+      TZ: ${TZ:-Asia/Jakarta}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODELS: ${LLM_MODELS:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+    expose:
+      - "8006"
+    networks:
+      - backend
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8006/health', timeout=3)",
         ]
       interval: 30s
       timeout: 5s
