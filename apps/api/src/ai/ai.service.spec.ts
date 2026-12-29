@@ -11,7 +11,7 @@ import { AiService, type UploadedImageFile } from './ai.service.js';
 describe('AiService', () => {
   const env: Record<string, string | undefined> = {
     AI_DYSGRAPHIA_URL: 'http://ai-dysgraphia:8002/',
-    AI_CHATBOT_URL: 'http://ai-chatbot:8006/',
+    AI_CHATBOT_URL: 'http://ai-chatbot:8007/',
     AI_TIMEOUT_MS: '5000',
   };
 
@@ -73,7 +73,7 @@ describe('AiService', () => {
 
     expect(result).toEqual(upstream);
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe('http://ai-chatbot:8006/chat');
+    expect(url).toBe('http://ai-chatbot:8007/chat');
     expect(init.method).toBe('POST');
     expect(JSON.parse(String(init.body))).toEqual({
       message: 'Apa itu disgrafia?',
