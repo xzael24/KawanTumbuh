@@ -10,9 +10,14 @@ function matches(value: unknown, expected: unknown): boolean {
     if (op.type === 'isNull') return value === null || value === undefined;
     if (op.type === 'not') return !matches(value, op.child ?? op.value);
     if (op.type === 'in') return (op.value as unknown[]).includes(value);
+    if (op.type === 'ilike') {
+      const text = String(op.value).replace(/^%|%$/g, '').replace(/\\(.)/g, '$1');
+      return String(value).toLowerCase().includes(text.toLowerCase());
+    }
     if (op.type === 'lessThan') return (value as number) < (op.value as number);
     throw new Error(`Operator belum ditiru: ${op.type}`);
   }
+  if (value instanceof Date && expected instanceof Date) return value.getTime() === expected.getTime();
   return value === expected;
 }
 
