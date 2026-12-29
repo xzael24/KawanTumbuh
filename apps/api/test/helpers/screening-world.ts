@@ -38,6 +38,7 @@ export async function screeningWorld() {
     [Child, children],
     [ScreeningSession, sessions],
     [ScreeningModule, modules],
+    [MediaAsset, media],
     [ScreeningItem, bank],
     [QuestionnaireItem, questionnaire],
     [TreatmentAttempt, attempts],

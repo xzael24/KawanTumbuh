@@ -2,7 +2,7 @@
 
 Dasar URL: `/api/v1`. JSON camelCase. Semua endpoint butuh `Authorization: Bearer <accessToken>` kecuali yang ditandai **publik**. Tanggal ISO 8601 UTC, tanggal lahir `YYYY-MM-DD`.
 
-**Asal contoh:** respons skrining, laporan, treatment, artikel, dan chat dibuat dari kode service dengan data tiruan; contoh auth, akun, dan anak disusun dari kode. Belum ada yang direkam dari server yang berjalan. Nilai dan id hanya contoh. Daftar yang panjang dipersingkat menjadi 2 butir pertama.
+**Asal contoh:** respons skrining, laporan, treatment, artikel, dan chat dibuat dari kode service dengan data tiruan; contoh auth, akun, dan anak disusun dari kode. Bentuk respons `/health`, register, login, tambah anak, `GET /users/me`, `GET /children`, mulai skrining, dan kuesioner sudah dicocokkan dengan server yang berjalan; yang lain belum direkam dari server. Nilai dan id hanya contoh. Daftar yang panjang dipersingkat menjadi 2 butir pertama.
 
 ## Timeout
 

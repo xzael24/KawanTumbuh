@@ -12,6 +12,8 @@ import { MediaAsset } from '../media/entities/media-asset.entity.js';
 import { TreatmentAttempt } from './entities/treatment-attempt.entity.js';
 import { TreatmentsService } from './treatments.service.js';
 import { fakeDataSource } from '../../test/helpers/fake-data-source.js';
+import { ScreeningSession } from '../screenings/entities/screening-session.entity.js';
+import { TreatmentSession } from './entities/treatment-session.entity.js';
 
 const { DYSCALCULIA, DYSLEXIA, DYSGRAPHIA } = ModuleType;
 
@@ -19,7 +21,13 @@ async function setup(env: Record<string, string> = {}) {
   const w = await reportWorld();
   w.treatmentSessions.rows.push(...treatmentSessions.map((s, i) => ({ ...s, id: `t-${i}` }) as never));
   const service = new TreatmentsService(
-    fakeDataSource([[Child, w.children], [TreatmentAttempt, w.attempts], [MediaAsset, w.media]]) as never,
+    fakeDataSource([
+      [Child, w.children],
+      [ScreeningSession, w.sessions],
+      [TreatmentSession, w.treatmentSessions],
+      [TreatmentAttempt, w.attempts],
+      [MediaAsset, w.media],
+    ]) as never,
     w.children as never,
     w.sessions as never,
     memoryRepo(treatmentPrograms.map((p) => ({ ...p }))) as never,

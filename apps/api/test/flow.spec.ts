@@ -1,7 +1,7 @@
 /**
  * Alur penuh lewat HTTP terhadap database uji sungguhan, dengan layanan AI tiruan.
- * Butuh TEST_DATABASE_URL (database khusus uji, bukan database pengembangan) yang migrasinya
- * lengkap termasuk bank soal. Aplikasi menjalankan migrasi sendiri saat menyala.
+ * Butuh TEST_DATABASE_URL (database khusus uji). Database itu dikosongkan, lalu aplikasi
+ * menjalankan semua migrasi sendiri saat menyala.
  */
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -10,10 +10,8 @@ import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { configureApp } from '../src/common/configure-app.js';
 import { checkerboard } from './helpers/images.js';
+import { emptyDatabase, testDatabaseUrl as url } from './helpers/test-db.js';
 import { makeWav } from './helpers/wav.js';
-
-const url = process.env.TEST_DATABASE_URL;
-if (!url) process.stderr.write('Uji alur penuh DILEWATI: TEST_DATABASE_URL kosong.\n');
 
 const analysis = {
   engineVersion: 'uji',
@@ -51,6 +49,7 @@ describe.skipIf(!url)('alur penuh', () => {
   let storage: string;
 
   beforeAll(async () => {
+    await emptyDatabase();
     storage = await mkdtemp(join(tmpdir(), 'kt-flow-'));
     Object.assign(process.env, {
       NODE_ENV: 'test',
@@ -60,6 +59,10 @@ describe.skipIf(!url)('alur penuh', () => {
       AI_DYSGRAPHIA_URL: 'http://ai.uji',
       AI_DYSCALCULIA_URL: 'http://ai.uji',
       AI_DYSLEXIA_URL: 'http://ai.uji',
+      // Nilai kosong mencegah .env pengembangan mengirim email sungguhan.
+      SMTP_HOST: '',
+      SMTP_USER: '',
+      SMTP_PASS: '',
     });
     vi.stubGlobal('fetch', async (input: string) => Response.json(AI_REPLIES[new URL(input).pathname]));
     const { Test } = await import('@nestjs/testing');

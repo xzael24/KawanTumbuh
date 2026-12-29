@@ -16,19 +16,20 @@ Semua endpoint berawalan `/api/v1`, kecuali `GET /health`.
 
 ```bash
 npm run build
-npm test                # tanpa database
-TEST_DATABASE_URL=postgresql://... npm test   # ditambah uji alur penuh
+npm test                # uji database ikut jalan bila TEST_DATABASE_URL terisi (di .env juga dibaca)
+npm run migration:check # entity dan skema DATABASE_URL harus sama
 ```
 
-`TEST_DATABASE_URL` harus database khusus uji. Uji alur penuh menjalankan migrasi dan menulis data di sana.
+**`TEST_DATABASE_URL` dikosongkan seluruhnya oleh uji** (schema `public` dihapus). Isi dengan database khusus uji; uji menolak berjalan bila alamatnya sama dengan `DATABASE_URL`. Tanpa nilai itu, uji database dilewati.
 
-> Migrasi saat ini baru mencakup tabel lama. Migrasi untuk kolom dan tabel baru serta data awal belum dibuat, jadi aplikasi belum bisa dipakai penuh terhadap database.
+Migrasi skema memindahkan data lama: PIN anak di-hash, lalu kolom `parent_pin` dan `photo` dihapus. `down()` tidak bisa mengembalikan keduanya, jadi cadangkan database berisi data sebelum menyalakan versi ini.
 
 ## Environment
 
 | Nama | Wajib | Bawaan | Isi |
 | --- | --- | --- | --- |
 | DATABASE_URL | ya | - | Koneksi PostgreSQL |
+| TEST_DATABASE_URL | tidak | - | Database khusus uji, isinya dihapus |
 | JWT_SECRET | ya | - | Di production minimal 32 karakter dan bukan nilai contoh |
 | JWT_EXPIRES_IN | tidak | 7d | Umur access token; production sebaiknya `60m` |
 | PORT | tidak | 3000 | Port HTTP |

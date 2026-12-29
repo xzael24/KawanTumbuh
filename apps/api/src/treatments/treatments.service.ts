@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
-import { DataSource, In, Repository } from 'typeorm';
+import { DataSource, EntityManager, EntityTarget, In, Repository } from 'typeorm';
 import { childNotFound } from '../children/children.service.js';
 import { Child } from '../children/entities/child.entity.js';
 import { AppError } from '../common/app-error.js';
@@ -71,15 +71,18 @@ export class TreatmentsService {
   }
 
   /** Semua endpoint treatment: anak harus milik akun ini dan sudah punya skrining selesai. */
-  private async context(userId: string, childId: string): Promise<Context> {
-    const child = await this.children.findOne({ where: { id: childId, userId } });
+  private async context(userId: string, childId: string, manager?: EntityManager): Promise<Context> {
+    // Di dalam transaksi wajib memakai manager-nya: koneksi kedua dari pool bisa membuat semua request saling menunggu.
+    const repo = <T extends object>(entity: EntityTarget<T>, fallback: Repository<T>) =>
+      manager?.getRepository(entity) ?? fallback;
+    const child = await repo(Child, this.children).findOne({ where: { id: childId, userId } });
     if (!child) throw childNotFound();
     const latest = latestCompleted(
-      await this.screenings.find({ where: { childId, status: SessionStatus.COMPLETED } }),
+      await repo(ScreeningSession, this.screenings).find({ where: { childId, status: SessionStatus.COMPLETED } }),
     );
     if (!latest) throw new AppError(409, 'SCREENING_REQUIRED', 'Selesaikan skrining terlebih dahulu');
-    const sessions = await this.treatmentSessions.find();
-    const attempts = await this.attempts.find({ where: { childId } });
+    const sessions = await repo(TreatmentSession, this.treatmentSessions).find();
+    const attempts = await repo(TreatmentAttempt, this.attempts).find({ where: { childId } });
     return { child, latest, sessions, attempts, done: firstCompletions(attempts, sessions) };
   }
 
@@ -264,7 +267,7 @@ export class TreatmentsService {
           .findOne({ where: { id: childId, userId }, lock: { mode: 'pessimistic_write' } });
         if (!child) throw childNotFound();
 
-        const ctx = await this.context(userId, childId);
+        const ctx = await this.context(userId, childId, manager);
         const session = this.find(ctx, type, order);
         const attempts = manager.getRepository(TreatmentAttempt);
         const assets = manager.getRepository(MediaAsset);

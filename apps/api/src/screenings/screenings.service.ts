@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, In, LessThan, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, LessThan, Repository } from 'typeorm';
 import { childNotFound } from '../children/children.service.js';
 import { Child } from '../children/entities/child.entity.js';
 import { AppError } from '../common/app-error.js';
@@ -77,7 +77,7 @@ export class ScreeningsService {
 
       // Satu sesi berjalan per anak: sesi lama yang belum selesai dihapus.
       for (const old of history.filter((s) => s.status === SessionStatus.IN_PROGRESS)) {
-        audioKeys.push(...(await this.audioKeys(old.id)));
+        audioKeys.push(...(await this.audioKeys(old.id, manager)));
         await sessions.delete({ id: old.id });
         replaced.push(old);
       }
@@ -147,7 +147,7 @@ export class ScreeningsService {
       if (found.status === SessionStatus.COMPLETED) {
         throw new AppError(409, 'CONFLICT', 'Sesi sudah selesai dan tidak bisa dibatalkan');
       }
-      audioKeys.push(...(await this.audioKeys(id)));
+      audioKeys.push(...(await this.audioKeys(id, manager)));
       await manager.getRepository(ScreeningSession).delete({ id });
       return found;
     });
@@ -179,9 +179,10 @@ export class ScreeningsService {
     return removed;
   }
 
-  private async audioKeys(sessionId: string): Promise<string[]> {
-    const modules = await this.modules.find({ where: { sessionId } });
-    const assets = await this.media.find({
+  /** Di dalam transaksi wajib memakai manager-nya: koneksi kedua dari pool bisa membuat semua request saling menunggu. */
+  private async audioKeys(sessionId: string, manager?: EntityManager): Promise<string[]> {
+    const modules = await (manager?.getRepository(ScreeningModule) ?? this.modules).find({ where: { sessionId } });
+    const assets = await (manager?.getRepository(MediaAsset) ?? this.media).find({
       where: { moduleId: In(modules.map((module) => module.id)), kind: MediaKind.AUDIO },
     });
     return assets.map((asset) => asset.storageKey);
