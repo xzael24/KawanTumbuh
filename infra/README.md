@@ -1,7 +1,7 @@
 # Infra - Docker Compose KAWANTUMBUH
 
 Konfigurasi deployment untuk server (VPS Ubuntu atau laptop). Semua komponen jalan di Docker,
-hanya NGINX yang membuka port ke internet.
+hanya NGINX yang membuka port ke komputer server.
 
 ```
 internet
@@ -61,6 +61,7 @@ Tabel dibuat oleh migrasi saat backend menyala.
 | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `FACEBOOK_REDIRECT_URI` | Login Facebook |
 | `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODELS`, `GEMINI_API_KEY` | Chatbot |
 | `CORS_ORIGINS` | Domain yang boleh mengakses API, jangan `*` di server |
+| `HTTP_BIND` | Bawaan `127.0.0.1`: port 80/443 hanya bisa diakses dari komputer server, cukup untuk tunnel. Isi `0.0.0.0` bila diakses langsung dari luar, misalnya VPS dengan HTTPS sendiri atau HP di jaringan yang sama |
 | `TUNNEL_TOKEN` | Hanya bila memakai profile `tunnel` |
 | `TREATMENT_DAILY_LOCK` | `true`; `false` hanya untuk demo |
 
@@ -95,7 +96,7 @@ curl -X POST http://localhost/api/v1/auth/login \
 
 | Service | Port internal | Port host |
 |---|---|---|
-| nginx | 80, 443 | 80, 443 |
+| nginx | 80, 443 | `HTTP_BIND`:80, `HTTP_BIND`:443 |
 | api | 3000 | - (lewat nginx) |
 | db | 5432 | - |
 | ai-dysgraphia | 8002 | - |
@@ -181,7 +182,8 @@ docker compose --profile tunnel up -d
 NGINX membaca IP pengunjung dari header `CF-Connecting-IP` bila request datang
 dari jaringan Docker. Di Docker Desktop, akses langsung ke port 80 juga datang
 dari jaringan itu, jadi header tersebut bisa dipalsukan untuk melewati batas
-request. Tutup port 80 dengan firewall bila server hanya diakses lewat tunnel.
+request. Karena itu biarkan `HTTP_BIND=127.0.0.1` bila server hanya diakses
+lewat tunnel.
 
 ## Perintah harian
 
