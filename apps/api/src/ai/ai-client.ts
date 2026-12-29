@@ -37,6 +37,14 @@ export class AiClient {
     return Number.isFinite(parsed) && parsed > 0 ? parsed : DEFAULT_TIMEOUT_MS;
   }
 
+  /** Tanpa coba ulang: hanya untuk bersih-bersih yang boleh gagal. */
+  async delete(key: AiUrlKey, path: string): Promise<void> {
+    const base = this.config.get<string>(key)?.trim().replace(/\/+$/, '');
+    if (!base) throw aiUnavailable();
+    const response = await fetch(`${base}${path}`, { method: 'DELETE', signal: AbortSignal.timeout(5_000) });
+    if (!response.ok) throw aiUnavailable();
+  }
+
   async post(key: AiUrlKey, path: string, body: FormData | object): Promise<AiResponse> {
     const base = this.config.get<string>(key)?.trim().replace(/\/+$/, '');
     if (!base) {
