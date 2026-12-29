@@ -1,0 +1,10 @@
+{
+  "level": 1,
+  "sesi_tes": [
+    { "jumlah_titik": 1, "rt_ms": 1200, "benar": true, "habis_waktu": false },
+    { "jumlah_titik": 2, "rt_ms": 2300, "benar": true, "habis_waktu": false },
+    { "jumlah_titik": 3, "rt_ms": 1500, "benar": false, "habis_waktu": false },
+    { "jumlah_titik": 4, "rt_ms": 2600, "benar": true, "habis_waktu": false },
+    { "jumlah_titik": 5, "rt_ms": 10000, "benar": false, "habis_waktu": true }
+  ]
+}

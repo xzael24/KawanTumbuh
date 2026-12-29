@@ -11,7 +11,7 @@ WORKDIR /app
 COPY requirement.txt ./
 RUN pip install --no-cache-dir -r requirement.txt
 
-COPY main.py ./
+COPY main.py config.py scoring.py ./
 
 RUN useradd --create-home --uid 10001 appuser \
     && chown -R appuser:appuser /app

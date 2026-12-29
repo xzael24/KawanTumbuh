@@ -1,0 +1,27 @@
+{
+  "service": "dyscalculia",
+  "engineVersion": "dyscalculia-2026-12-25",
+  "latencyMs": 1,
+  "level": 1,
+  "jumlahTrial": 5,
+  "jumlahBermasalah": 3,
+  "trial": [
+    { "nomor": 1, "batasMs": 2000, "bermasalah": false, "alasan": null },
+    { "nomor": 2, "batasMs": 2000, "bermasalah": true, "alasan": "lambat" },
+    { "nomor": 3, "batasMs": 2000, "bermasalah": true, "alasan": "salah" },
+    { "nomor": 4, "batasMs": 2800, "bermasalah": false, "alasan": null },
+    { "nomor": 5, "batasMs": 3600, "bermasalah": true, "alasan": "habis_waktu" }
+  ],
+  "jumlahBenar": 3,
+  "trialSah": 4,
+  "akurasiPersen": 60,
+  "rataRataRtMs": 2033,
+  "slopeMs": 421,
+  "subitizingSlopeMs": 1100,
+  "countingSlopeMs": null,
+  "detail": [
+    "Waktu habis di 1 dari 5 soal",
+    "Salah menjawab 1 dari 5 soal",
+    "Lambat mengenali 1 sampai 3 titik (1 soal)"
+  ]
+}

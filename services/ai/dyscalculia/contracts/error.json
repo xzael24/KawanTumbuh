@@ -1,0 +1,6 @@
+{
+  "detail": {
+    "code": "TRIALS_INSUFFICIENT",
+    "message": "minimal 5 trial, diterima 4"
+  }
+}
