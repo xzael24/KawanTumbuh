@@ -320,6 +320,8 @@ export class TreatmentsService {
         );
         return { attempt, mediaId: asset.id };
       });
+      // Transaksi sudah tersimpan: gangguan setelah titik ini tidak boleh menghapus fotonya.
+      written = null;
 
       const ctx = await this.context(userId, childId);
       const { attempt } = saved;

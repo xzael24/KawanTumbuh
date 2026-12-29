@@ -6,6 +6,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { TreatmentsService } from '../src/treatments/treatments.service.js';
 import { checkerboard } from './helpers/images.js';
 import { PASSWORD, startDatabaseApp } from './helpers/db-app.js';
 import { testDatabaseUrl } from './helpers/test-db.js';
@@ -114,6 +115,39 @@ describe.skipIf(!testDatabaseUrl)('database asli', () => {
     expect(new Set(replies.map((r) => r.body.attempt.id)).size).toBe(1);
     expect(await count('treatment_attempts', 'child_id = $1', [childId])).toBe(1);
   }, 30_000);
+
+  it('gangguan setelah attempt tersimpan tidak menghapus foto treatment', async () => {
+    const auth = await t.register();
+    const childId = await t.addChild(auth);
+    expect((await t.complete(auth, await t.scoredSession(auth, childId))).status).toBe(200);
+    const service = t.app.get(TreatmentsService) as any;
+    const original = service.context;
+    let calls = 0;
+    // Panggilan kedua terjadi setelah transaksi selesai.
+    service.context = function (...args: unknown[]) {
+      if (++calls === 2) throw new Error('sengaja gagal');
+      return original.apply(this, args);
+    };
+    const startedAt = new Date().toISOString();
+    const image = await checkerboard(20, 230);
+    const send = () =>
+      t
+        .http()
+        .post(`/api/v1/children/${childId}/treatments/dysgraphia/sessions/1/complete`)
+        .set(auth)
+        .field('startedAt', startedAt)
+        .field('durationSec', '60')
+        .attach('image', image, 'latihan.png');
+    try {
+      expect((await send()).status).toBe(500);
+    } finally {
+      service.context = original;
+    }
+    const again = await send();
+    expect(again.status).toBe(201);
+    expect((await t.http().get(`/api/v1/media/${again.body.mediaId}`).set(auth)).status).toBe(200);
+    expect(await count('treatment_attempts', 'child_id = $1', [childId])).toBe(1);
+  }, 60_000);
 
   it('nilai numeric terbaca sebagai angka', async () => {
     const auth = await t.register();

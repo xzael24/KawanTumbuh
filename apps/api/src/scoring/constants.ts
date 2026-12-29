@@ -21,5 +21,6 @@ export const AUDIO_TOLERANCE_MS = 5_000;
 
 export const PHOTO_LONGEST_SIDE = 1000;
 export const PHOTO_MIN_BRIGHTNESS = 70;
-export const PHOTO_MIN_LAPLACIAN_VARIANCE = 100;
-export const PHOTO_MIN_CONTRAST = 60;
+export const PHOTO_GRID = 8;
+export const PHOTO_MIN_SHARPNESS = 60;
+export const PHOTO_MIN_CONTRAST = 30;
