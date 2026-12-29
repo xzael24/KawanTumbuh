@@ -1,4 +1,4 @@
-# Layanan AI Disleksia (port 8003)
+# Layanan AI Disleksia (port 8006)
 
 FastAPI, stateless. Layanan ini hanya menghasilkan angka mentah dari rekaman dan menandai indikator.
 Nilai tes, nilai akhir, dan label risiko dihitung oleh NestJS.
@@ -20,7 +20,7 @@ Windows (PowerShell):
 cd services/ai/dyslexia
 py -3.12 -m venv .venv
 .venv\Scripts\python -m pip install -r requirement-dev.txt
-.venv\Scripts\python -m uvicorn main:app --port 8003
+.venv\Scripts\python -m uvicorn main:app --port 8006
 ```
 
 Linux / macOS:
@@ -29,12 +29,12 @@ Linux / macOS:
 cd services/ai/dyslexia
 python3.12 -m venv .venv
 .venv/bin/python -m pip install -r requirement-dev.txt
-.venv/bin/python -m uvicorn main:app --port 8003
+.venv/bin/python -m uvicorn main:app --port 8006
 ```
 
 Saat pertama jalan, model Whisper diunduh sekali (sekitar 500 MB untuk `small`) ke cache bawaan faster-whisper,
-jadi `/health` membalas 503 sampai unduhan dan pemuatan selesai. Pantau dengan `curl http://127.0.0.1:8003/health`.
-Port 8003 harus bebas (`run_all.bat` menjalankan chatbot di port yang sama).
+jadi `/health` membalas 503 sampai unduhan dan pemuatan selesai. Pantau dengan `curl http://127.0.0.1:8006/health`.
+Port 8006 harus bebas.
 
 `requirement.txt` berisi dependensi runtime (dipakai Dockerfile); `requirement-dev.txt` menambah pytest dan httpx.
 

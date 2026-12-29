@@ -64,27 +64,40 @@ def truncate_target(target: str, hyp: str) -> str:
     return " ".join(words[:last])
 
 
+def _edit_distance(a: str, b: str) -> int:
+    co = jiwer.process_characters(a, b)
+    return co.substitutions + co.deletions + co.insertions
+
+
 def align(target: str, hyp: str) -> dict:
     """Jajarkan target dengan teks Whisper (keduanya sudah dinormalisasi)."""
     t_words = target.split()
     h_words = hyp.split()
     out, chunks = _chunks(target, hyp)
 
+    # indeks kata ucapan yang berpasangan benar, per indeks kata target
+    hit_hyp = {}
+    for c in chunks:
+        if c.type == "equal":
+            for k in range(c.ref_end_idx - c.ref_start_idx):
+                hit_hyp[c.ref_start_idx + k] = c.hyp_start_idx + k
+
     huruf_salah = 0
     for c in chunks:
-        if c.type == "delete":
+        if c.type == "delete":  # dilewati: seluruh huruf
             huruf_salah += sum(len(w) for w in t_words[c.ref_start_idx : c.ref_end_idx])
         elif c.type == "substitute":
-            n_ref = c.ref_end_idx - c.ref_start_idx
-            n_hyp = c.hyp_end_idx - c.hyp_start_idx
-            for k in range(n_ref):
-                rw = t_words[c.ref_start_idx + k]
-                if k >= n_hyp:  # tidak ada pasangan: dilewati
+            for i in range(c.ref_start_idx, c.ref_end_idx):
+                rw = t_words[i]
+                # jendela: semua kata ucapan di antara kata benar sebelum dan sesudahnya
+                prev_hit = max((h for r, h in hit_hyp.items() if r < i), default=-1)
+                next_hit = min((h for r, h in hit_hyp.items() if r > i), default=len(h_words))
+                window = h_words[prev_hit + 1 : next_hit]
+                if not window:
                     huruf_salah += len(rw)
                     continue
-                cw = h_words[c.hyp_start_idx + k]
-                co = jiwer.process_characters(rw, cw)
-                huruf_salah += min(co.substitutions + co.deletions + co.insertions, len(rw))
+                best = min(_edit_distance(rw, cw) for cw in window)
+                huruf_salah += min(best, len(rw))
 
     return {
         "kataTarget": len(t_words),
