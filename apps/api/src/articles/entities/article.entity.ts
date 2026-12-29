@@ -10,7 +10,8 @@ export class Article {
   @Column({ type: 'varchar', length: 150, unique: true })
   slug: string;
 
-  // Index trigram untuk pencarian dibuat lewat SQL di migrasi.
+  // Index trigram (pg_trgm) dibuat lewat SQL di migrasi; didaftarkan supaya tidak dihapus migration:check.
+  @Index('IDX_articles_title_trgm', { synchronize: false })
   @Column({ type: 'varchar', length: 200 })
   title: string;
 

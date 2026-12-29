@@ -27,7 +27,7 @@ export class User {
   @Column({ type: 'varchar', length: 255 })
   password: string;
 
-  @Column({ name: 'terms_accepted_at', type: 'timestamp' })
+  @Column({ name: 'terms_accepted_at', type: 'timestamptz' })
   terms_accepted_at: Date;
 
   @Column({ name: 'email_verified_at', type: 'timestamptz', nullable: true })
@@ -40,10 +40,10 @@ export class User {
   @JoinColumn({ name: 'active_child_id' })
   activeChild: Child | null;
 
-  @CreateDateColumn({ name: 'created_at' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   created_at: Date;
 
-  @UpdateDateColumn({ name: 'updated_at' })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updated_at: Date;
 
   @OneToMany(() => Child, (child) => child.user)

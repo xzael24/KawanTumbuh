@@ -32,10 +32,10 @@ export class SocialAccount {
   @Column({ name: 'provider_user_id', type: 'varchar', length: 255 })
   providerUserId: string;
 
-  @CreateDateColumn({ name: 'created_at' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 
-  @UpdateDateColumn({ name: 'updated_at' })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updatedAt: Date;
 
   // Union `User | null` mencegah TDZ crash siklus import ESM (lihat child.entity.ts).

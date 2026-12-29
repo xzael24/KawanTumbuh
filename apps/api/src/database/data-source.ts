@@ -13,6 +13,7 @@ export function buildDataSourceOptions(url: string | undefined): DataSourceOptio
     entities,
     migrations,
     synchronize: false,
+    uuidExtension: 'pgcrypto',
   };
 }
 

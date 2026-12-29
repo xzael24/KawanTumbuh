@@ -25,6 +25,7 @@ import { AiModule } from './ai/ai.module.js';
       url: process.env.DATABASE_URL,
       entities,
       synchronize: false,
+      uuidExtension: 'pgcrypto',
       migrations,
       migrationsRun: true,
     }),
