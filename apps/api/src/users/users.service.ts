@@ -1,14 +1,9 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { QueryFailedError, Repository } from 'typeorm';
 import { AppError } from '../common/app-error.js';
 import { hashPassword } from '../common/crypto.util.js';
 import { CreateUserDto } from './dto/create-user.dto.js';
-import { UpdateUserDto } from './dto/update-user.dto.js';
 import { User } from './entities/user.entity.js';
 
 export interface PublicUser {
@@ -116,53 +111,24 @@ export class UsersService {
     });
   }
 
-  async update(id: string, dto: UpdateUserDto): Promise<PublicUser> {
+  async rename(id: string, username: string): Promise<PublicUser> {
     const user = await this.findById(id);
-
-    if (dto.username && dto.username.trim() !== user.username) {
-      if (await this.existsByUsername(dto.username)) {
-        throw new ConflictException('Username sudah digunakan');
+    if (username !== user.username) {
+      try {
+        if (await this.existsByUsername(username)) throw usernameTaken();
+        await this.usersRepository.update({ id }, { username });
+      } catch (error) {
+        if (isUniqueViolation(error)) throw usernameTaken();
+        throw error;
       }
-      user.username = dto.username.trim();
+      user.username = username;
     }
-
-    if (dto.email && dto.email.trim().toLowerCase() !== user.email) {
-      const email = dto.email.trim().toLowerCase();
-      if (await this.existsByEmail(email)) {
-        throw new ConflictException('Email sudah terdaftar');
-      }
-      user.email = email;
-    }
-
-    if (dto.password) {
-      user.password = hashPassword(dto.password);
-    }
-
-    if (dto.termsAccepted) {
-      user.terms_accepted_at = new Date();
-    }
-
-    try {
-      const saved = await this.usersRepository.save(user);
-      return UsersService.toPublic(saved);
-    } catch (error) {
-      if (isUniqueViolation(error)) {
-        throw new ConflictException('Email atau username sudah digunakan');
-      }
-      throw error;
-    }
+    return UsersService.toPublic(user);
   }
 
   /** Ubah kolom tertentu dan samakan objek di memori. */
   async save(user: User, changes: Partial<Pick<User, 'password' | 'emailVerifiedAt'>>): Promise<void> {
     Object.assign(user, changes);
     await this.usersRepository.update({ id: user.id }, changes);
-  }
-
-  async remove(id: string): Promise<void> {
-    const result = await this.usersRepository.delete({ id });
-    if (!result.affected) {
-      throw new NotFoundException('User tidak ditemukan');
-    }
   }
 }

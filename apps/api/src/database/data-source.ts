@@ -6,6 +6,7 @@ import { OtpCode } from '../auth/entities/otp-code.entity.js';
 import { PasswordResetCode } from '../auth/entities/password-reset-code.entity.js';
 import { RefreshToken } from '../auth/entities/refresh-token.entity.js';
 import { SocialAccount } from '../auth/entities/social-account.entity.js';
+import { ScreeningSession } from '../screenings/entities/screening-session.entity.js';
 import { User } from '../users/entities/user.entity.js';
 import { migrations } from './migrations/index.js';
 
@@ -15,7 +16,7 @@ export function buildDataSourceOptions(url: string | undefined): DataSourceOptio
   return {
     type: 'postgres',
     url,
-    entities: [User, Child, RefreshToken, SocialAccount, PasswordResetCode, OtpCode],
+    entities: [User, Child, RefreshToken, SocialAccount, PasswordResetCode, OtpCode, ScreeningSession],
     migrations,
     synchronize: false,
   };

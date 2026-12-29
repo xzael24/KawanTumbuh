@@ -1,37 +1,26 @@
-import {
-  IsDateString,
-  IsEnum,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  Length,
-  Matches,
-  MaxLength,
-} from 'class-validator';
+import { IsDateString, IsEnum, IsIn, IsNotEmpty, IsOptional, Matches, MaxLength, ValidateIf } from 'class-validator';
+import { Trim } from '../../common/dto.util.js';
 import { Gender } from '../entities/child.entity.js';
+import { AVATAR_KEYS, DATE_MESSAGE } from './create-child.dto.js';
 
 export class UpdateChildDto {
-  @IsOptional()
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(100)
+  @ValidateIf((_o, value) => value !== undefined)
+  @Trim()
+  @MaxLength(100, { message: 'Nama maksimal 100 karakter' })
+  @IsNotEmpty({ message: 'Nama anak wajib diisi' })
   name?: string;
 
-  @IsOptional()
-  @IsEnum(Gender)
+  @ValidateIf((_o, value) => value !== undefined)
+  @IsEnum(Gender, { message: 'gender harus "male" atau "female"' })
   gender?: Gender;
 
-  @IsOptional()
-  @IsDateString()
+  @ValidateIf((_o, value) => value !== undefined)
+  @IsDateString({ strict: true }, { message: DATE_MESSAGE })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: DATE_MESSAGE })
   dateOfBirth?: string;
 
+  /** null mengembalikan avatar bawaan. */
   @IsOptional()
-  @IsString()
-  photo?: string | null;
-
-  @IsOptional()
-  @IsString()
-  @Length(4, 4, { message: 'PIN harus tepat 4 digit' })
-  @Matches(/^\d{4}$/, { message: 'PIN harus 4 angka' })
-  parentPin?: string | null;
+  @IsIn(AVATAR_KEYS, { message: 'Avatar tidak dikenal' })
+  avatarKey?: string | null;
 }

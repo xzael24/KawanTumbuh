@@ -8,6 +8,7 @@ import { migrations } from './database/migrations/index.js';
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ChildrenModule } from './children/children.module.js';
+import { AccountModule } from './account/account.module.js';
 import { AiModule } from './ai/ai.module.js';
 
 @Module({
@@ -25,6 +26,7 @@ import { AiModule } from './ai/ai.module.js';
     AuthModule,
     ChildrenModule,
     AiModule,
+    AccountModule,
   ],
   controllers: [AppController, HealthController],
 })

@@ -2,6 +2,8 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
+  ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -30,6 +32,13 @@ export class User {
 
   @Column({ name: 'email_verified_at', type: 'timestamptz', nullable: true })
   emailVerifiedAt: Date | null;
+
+  @Column({ name: 'active_child_id', type: 'uuid', nullable: true })
+  activeChildId: string | null;
+
+  @ManyToOne(() => Child, { onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'active_child_id' })
+  activeChild: Child | null;
 
   @CreateDateColumn({ name: 'created_at' })
   created_at: Date;

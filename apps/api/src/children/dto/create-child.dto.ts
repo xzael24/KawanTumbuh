@@ -1,43 +1,30 @@
-import {
-  IsDateString,
-  IsEnum,
-  IsNotEmpty,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Length,
-  Matches,
-  MaxLength,
-} from 'class-validator';
+import { IsDateString, IsEnum, IsIn, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { Trim } from '../../common/dto.util.js';
 import { Gender } from '../entities/child.entity.js';
 
-export class CreateChildDto {
-  /**
-   * Opsional dan akan diabaikan jika request memakai JWT.
-   * Pemilik data selalu diambil dari token (`sub`).
-   */
-  @IsOptional()
-  @IsUUID()
-  userId?: string;
+export const AVATAR_KEYS = ['avatar_boy', 'avatar_girl'];
+export const DATE_MESSAGE = 'Tanggal lahir harus format YYYY-MM-DD';
+export const PIN_MESSAGE = 'PIN harus 4 angka';
+export const PIN_PATTERN = /^\d{4}$/;
 
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(100)
+export class CreateChildDto {
+  @Trim()
+  @MaxLength(100, { message: 'Nama maksimal 100 karakter' })
+  @IsNotEmpty({ message: 'Nama anak wajib diisi' })
   name: string;
 
   @IsEnum(Gender, { message: 'gender harus "male" atau "female"' })
   gender: Gender;
 
-  @IsDateString({}, { message: 'dateOfBirth harus format tanggal ISO, misal 2018-05-14' })
+  @IsDateString({ strict: true }, { message: DATE_MESSAGE })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: DATE_MESSAGE })
   dateOfBirth: string;
 
-  @IsOptional()
-  @IsString()
-  photo?: string;
+  @IsString({ message: PIN_MESSAGE })
+  @Matches(PIN_PATTERN, { message: PIN_MESSAGE })
+  parentPin: string;
 
   @IsOptional()
-  @IsString()
-  @Length(4, 4, { message: 'PIN harus tepat 4 digit' })
-  @Matches(/^\d{4}$/, { message: 'PIN harus 4 angka' })
-  parentPin?: string;
+  @IsIn(AVATAR_KEYS, { message: 'Avatar tidak dikenal' })
+  avatarKey?: string | null;
 }

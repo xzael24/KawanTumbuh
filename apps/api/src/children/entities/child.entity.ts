@@ -16,6 +16,7 @@ export enum Gender {
 }
 
 @Entity('children')
+@Index('IDX_children_user_created', ['userId', 'createdAt'])
 export class Child {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -33,11 +34,18 @@ export class Child {
   @Column({ name: 'date_of_birth', type: 'date' })
   dateOfBirth: string;
 
-  @Column({ type: 'text', nullable: true })
-  photo: string | null;
+  @Column({ name: 'avatar_key', type: 'varchar', length: 50, nullable: true })
+  avatarKey: string | null;
 
-  @Column({ name: 'parent_pin', type: 'varchar', length: 4, nullable: true })
-  parentPin: string | null;
+  /** Hash scrypt. null hanya untuk anak lama yang belum punya PIN. */
+  @Column({ name: 'parent_pin_hash', type: 'varchar', length: 255, nullable: true })
+  parentPinHash: string | null;
+
+  @Column({ name: 'pin_failed_count', type: 'int', default: 0 })
+  pinFailedCount: number;
+
+  @Column({ name: 'pin_locked_until', type: 'timestamptz', nullable: true })
+  pinLockedUntil: Date | null;
 
   @CreateDateColumn({ name: 'created_at' })
   createdAt: Date;
