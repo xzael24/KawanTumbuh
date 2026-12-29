@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { AppController } from './app.controller.js';
 import { HealthController } from './health/health.controller.js';
 import { validateEnv } from './common/env.validation.js';
+import { entities } from './database/entities.js';
 import { migrations } from './database/migrations/index.js';
 import { UsersModule } from './users/users.module.js';
 import { AuthModule } from './auth/auth.module.js';
@@ -17,7 +18,7 @@ import { AiModule } from './ai/ai.module.js';
     TypeOrmModule.forRoot({
       type: 'postgres',
       url: process.env.DATABASE_URL,
-      autoLoadEntities: true,
+      entities,
       synchronize: false,
       migrations,
       migrationsRun: true,
