@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_store.dart';
@@ -307,14 +308,23 @@ class _ProfilScreenState extends State<ProfilScreen> {
             ),
             clipBehavior: Clip.hardEdge,
             child: photo != null && photo.isNotEmpty
-                ? photo.startsWith('assets/')
-                    ? Image.asset(photo, fit: BoxFit.cover)
-                    : Image.file(File(photo), fit: BoxFit.cover,
+                ? photo.startsWith('data:image')
+                    ? Image.memory(
+                        base64Decode(photo.split(',').last),
+                        fit: BoxFit.cover,
                         errorBuilder: (_, __, ___) => Icon(
                           isMale ? Icons.face_rounded : Icons.face_3_rounded,
                           size: 32,
                           color: isMale ? const Color(0xFF5F8F8A) : const Color(0xFFF28B6E),
                         ))
+                    : photo.startsWith('assets/')
+                        ? Image.asset(photo, fit: BoxFit.cover)
+                        : Image.file(File(photo), fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Icon(
+                              isMale ? Icons.face_rounded : Icons.face_3_rounded,
+                              size: 32,
+                              color: isMale ? const Color(0xFF5F8F8A) : const Color(0xFFF28B6E),
+                            ))
                 : Icon(
                     isMale ? Icons.face_rounded : Icons.face_3_rounded,
                     size: 32,

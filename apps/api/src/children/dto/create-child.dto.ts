@@ -33,7 +33,6 @@ export class CreateChildDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(500)
   photo?: string;
 
   @IsOptional()

@@ -163,6 +163,9 @@ class _ChatbotSheetState extends State<_ChatbotSheet>
   Future<void> _dismiss() async {
     _focusNode.unfocus();
     await _sheetCtrl.reverse();
+    // Hapus session di server saat overlay ditutup
+    // Sehingga buka chatbot lagi = sesi baru dari awal
+    await ChatbotService.instance.clearSession(_sessionId);
     widget.onClose();
   }
 

@@ -252,6 +252,13 @@ def health() -> dict[str, str]:
     return {"status": "ok", "service": "chatbot", "chunks_loaded": str(len(retriever.chunks))}
 
 
+@app.delete("/session/{session_id}")
+def clear_session(session_id: str) -> dict[str, str]:
+    """Hapus session percakapan saat user menutup chatbot."""
+    _sessions.pop(session_id, None)
+    return {"status": "cleared", "session_id": session_id}
+
+
 @app.post("/chat", response_model=ChatResponse)
 def chat(req: ChatRequest) -> ChatResponse:
     context_chunks = retriever.search(req.message, top_k=3)

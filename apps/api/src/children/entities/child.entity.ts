@@ -33,7 +33,7 @@ export class Child {
   @Column({ name: 'date_of_birth', type: 'date' })
   dateOfBirth: string;
 
-  @Column({ type: 'varchar', length: 500, nullable: true })
+  @Column({ type: 'text', nullable: true })
   photo: string | null;
 
   @Column({ name: 'parent_pin', type: 'varchar', length: 4, nullable: true })

@@ -48,4 +48,17 @@ class ChatbotService {
       throw Exception('Chatbot error: ${res.statusCode}');
     }
   }
+
+  /// Hapus session dari server saat chatbot ditutup.
+  /// Dipanggil ketika user menutup chatbot agar sesi berikutnya selalu fresh.
+  Future<void> clearSession(String sessionId) async {
+    try {
+      final uri = Uri.parse('$_baseUrl/session/$sessionId');
+      await _client
+          .delete(uri)
+          .timeout(const Duration(seconds: 5));
+    } catch (_) {
+      // Abaikan error — tidak kritis jika gagal
+    }
+  }
 }

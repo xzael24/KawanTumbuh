@@ -27,7 +27,6 @@ export class UpdateChildDto {
 
   @IsOptional()
   @IsString()
-  @MaxLength(500)
   photo?: string | null;
 
   @IsOptional()

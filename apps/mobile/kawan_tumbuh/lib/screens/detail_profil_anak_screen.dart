@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
@@ -52,21 +54,46 @@ class _DetailProfilAnakScreenState extends State<DetailProfilAnakScreen> {
 
   // ── Build widget avatar ───────────────────────────────────────────────
   Widget _buildAvatarChild(bool isMale) {
+    Widget imageWidget;
+
     if (_newPhotoPath != null) {
-      return Image.file(File(_newPhotoPath!), fit: BoxFit.cover);
-    }
-    if (_newAvatarAsset != null) {
-      return Image.asset(_newAvatarAsset!, fit: BoxFit.cover);
-    }
-    final savedPhoto = _anak['photo'] as String?;
-    if (savedPhoto != null && savedPhoto.isNotEmpty) {
-      if (savedPhoto.startsWith('assets/')) {
-        return Image.asset(savedPhoto, fit: BoxFit.cover);
+      imageWidget = Image.file(File(_newPhotoPath!),
+          fit: BoxFit.cover, width: 100, height: 100, alignment: Alignment.center);
+    } else if (_newAvatarAsset != null) {
+      imageWidget = Image.asset(_newAvatarAsset!,
+          fit: BoxFit.cover, width: 100, height: 100);
+    } else {
+      final savedPhoto = _anak['photo'] as String?;
+      if (savedPhoto != null && savedPhoto.isNotEmpty) {
+        if (savedPhoto.startsWith('data:image')) {
+          final base64Str = savedPhoto.split(',').last;
+          imageWidget = Image.memory(
+            base64Decode(base64Str),
+            fit: BoxFit.cover,
+            width: 100,
+            height: 100,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => _defaultIcon(isMale),
+          );
+        } else if (savedPhoto.startsWith('assets/')) {
+          imageWidget = Image.asset(savedPhoto,
+              fit: BoxFit.cover, width: 100, height: 100);
+        } else {
+          imageWidget = Image.file(File(savedPhoto),
+              fit: BoxFit.cover, width: 100, height: 100,
+              alignment: Alignment.center,
+              errorBuilder: (_, __, ___) => _defaultIcon(isMale));
+        }
+      } else {
+        return _defaultIcon(isMale);
       }
-      return Image.file(File(savedPhoto), fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _defaultIcon(isMale));
     }
-    return _defaultIcon(isMale);
+
+    return SizedBox(
+      width: 100,
+      height: 100,
+      child: imageWidget,
+    );
   }
 
   Widget _defaultIcon(bool isMale) => Icon(
@@ -263,6 +290,20 @@ class _DetailProfilAnakScreenState extends State<DetailProfilAnakScreen> {
     return '$dd-$mm-${dt.year}';
   }
 
+  // ── Konversi foto ke base64 ───────────────────────────────────────────
+  Future<String?> _fotoKeBase64() async {
+    // Kalau foto baru dari kamera/galeri
+    if (_newPhotoPath != null) {
+      final bytes = await File(_newPhotoPath!).readAsBytes();
+      return 'data:image/jpeg;base64,${base64Encode(bytes)}';
+    }
+    // Kalau avatar asset dipilih
+    if (_newAvatarAsset != null) {
+      return _newAvatarAsset; // simpan path asset langsung
+    }
+    return null; // tidak ada foto baru
+  }
+
   // ── Simpan perubahan ke backend ───────────────────────────────────────
   Future<void> _simpan() async {
     final childId = _anak['id'] as String?;
@@ -270,12 +311,14 @@ class _DetailProfilAnakScreenState extends State<DetailProfilAnakScreen> {
 
     setState(() => _isSaving = true);
     try {
+      final photoData = await _fotoKeBase64();
+
       await authStore.updateChild(
         childId: childId,
         name: _nameCtrl.text.trim(),
         gender: _selectedGender,
         dateOfBirth: _selectedDob,
-        photoPath: _newPhotoPath ?? _newAvatarAsset, // null kalau tidak ada foto baru = tidak dikirim
+        photoPath: photoData, // base64 atau asset path, null kalau tidak ada perubahan
       );
 
       // Update data lokal agar tampilan refresh tanpa reload
@@ -381,13 +424,7 @@ class _DetailProfilAnakScreenState extends State<DetailProfilAnakScreen> {
                       height: 100,
                       decoration: BoxDecoration(
                         color: Colors.grey.shade200,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: isMale
-                              ? const Color(0xFF5F8F8A)
-                              : const Color(0xFFF28B6E),
-                          width: 3,
-                        ),
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       clipBehavior: Clip.hardEdge,
                       child: _buildAvatarChild(isMale),

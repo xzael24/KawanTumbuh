@@ -48,6 +48,10 @@ class _ChatbotScreenState extends State<ChatbotScreen>
   final List<_ChatMessage> _messages = [];
   bool _isTyping = false; // animasi "Sprout sedang mengetik..."
 
+  // Session ID tetap selama layar ini terbuka
+  final String _sessionId =
+      'screen-${DateTime.now().millisecondsSinceEpoch}';
+
   // Warna utama — sinkron dengan AppColors
   static const Color _teal = Color(0xFF5F8F8A);
   static const Color _tealLight = Color(0xFFE8F2F1);
@@ -74,6 +78,9 @@ class _ChatbotScreenState extends State<ChatbotScreen>
 
   @override
   void dispose() {
+    // Hapus session di server saat layar ditutup
+    // Sehingga buka chatbot lagi = sesi baru dari awal
+    ChatbotService.instance.clearSession(_sessionId);
     _textController.dispose();
     _scrollController.dispose();
     _focusNode.dispose();
@@ -96,7 +103,7 @@ class _ChatbotScreenState extends State<ChatbotScreen>
     try {
       final reply = await ChatbotService.instance.sendMessage(
         message: trimmed,
-        sessionId: 'user-${DateTime.now().millisecondsSinceEpoch ~/ 60000}',
+        sessionId: _sessionId,
       );
       if (!mounted) return;
       setState(() {
