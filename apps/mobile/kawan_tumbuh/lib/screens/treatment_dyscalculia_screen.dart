@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';\nimport '../widgets/bottom_nav_bar.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../widgets/chatbot_overlay.dart';
 
@@ -131,7 +131,7 @@ class TreatmentDyscalculiaScreen extends StatelessWidget {
           ],
         ),
       ),
-      bottomNavigationBar: _buildBottomNavBar(context),
+      bottomNavigationBar: AppBottomNavBar(selectedIndex: 1),
       floatingActionButton: const ChatbotButton(),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
@@ -787,3 +787,5 @@ class TreatmentDyscalculiaScreen extends StatelessWidget {
     }
   }
 }
+
+

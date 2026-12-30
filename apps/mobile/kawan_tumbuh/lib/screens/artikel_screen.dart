@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';\nimport '../widgets/bottom_nav_bar.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/constants/app_assets.dart';
 import '../core/constants/app_colors.dart';
@@ -156,7 +156,7 @@ class _ArtikelScreenState extends State<ArtikelScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: _BottomNavBar(currentIndex: 2),
+      bottomNavigationBar: AppBottomNavBar(selectedIndex: 3),
       floatingActionButton: const ChatbotButton(),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
@@ -567,3 +567,5 @@ class _NavItem {
   final String icon;
   final String label;
 }
+
+

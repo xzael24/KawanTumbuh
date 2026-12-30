@@ -55,31 +55,10 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
               const SizedBox(height: 10),
               _buildCard(children: [
                 _buildMenuItem(
-                  icon: Icons.person_outline_rounded,
-                  iconColor: const Color(0xFF5F8F8A),
-                  label: 'Edit Profil Orang Tua',
-                  onTap: _showEditProfilSheet,
-                ),
-                _buildDivider(),
-                _buildMenuItem(
                   icon: Icons.lock_outline_rounded,
                   iconColor: const Color(0xFF5F8F8A),
                   label: 'Ganti PIN Orang Tua',
                   onTap: _showGantiPinSheet,
-                ),
-                _buildDivider(),
-                _buildMenuItem(
-                  icon: Icons.child_care_rounded,
-                  iconColor: const Color(0xFFF28B6E),
-                  label: 'Kelola Profil Anak',
-                  onTap: _showKelolaAnakSheet,
-                ),
-                _buildDivider(),
-                _buildMenuItem(
-                  icon: Icons.person_add_alt_1_rounded,
-                  iconColor: const Color(0xFFF28B6E),
-                  label: 'Tambah Anak',
-                  onTap: () => Navigator.pushNamed(context, AppConstants.routeAddProfile),
                 ),
               ]),
 

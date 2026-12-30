@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_store.dart';
 import '../core/constants/app_constants.dart';
@@ -114,24 +116,149 @@ class _DaftarProfilAnakScreenState extends State<DaftarProfilAnakScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: Text(
-              'Batal',
-              style: GoogleFonts.quicksand(
-                  fontWeight: FontWeight.w600, color: const Color(0xFF5F8F8A)),
-            ),
+            child: Text('Batal',
+                style: GoogleFonts.quicksand(
+                    fontWeight: FontWeight.w600, color: const Color(0xFF5F8F8A))),
           ),
           TextButton(
-            onPressed: () async {
+            onPressed: () {
               Navigator.pop(context);
-              await _hapusAnak(anak['id'] as String);
+              // Lanjut ke verifikasi PIN
+              _verifikasiPinHapus(anak);
             },
-            child: Text(
-              'Hapus',
-              style: GoogleFonts.quicksand(
-                  fontWeight: FontWeight.w700, color: const Color(0xFFD94040)),
-            ),
+            child: Text('Lanjut',
+                style: GoogleFonts.quicksand(
+                    fontWeight: FontWeight.w700, color: const Color(0xFFD94040))),
           ),
         ],
+      ),
+    );
+  }
+
+  // ── Verifikasi PIN sebelum hapus ──────────────────────────────────────
+  void _verifikasiPinHapus(Map<String, dynamic> anak) async {
+    // Ambil PIN tersimpan
+    final children = await authStore.getChildren();
+    final savedPin = children.isNotEmpty
+        ? children.first['parentPin'] as String?
+        : null;
+
+    // Kalau belum ada PIN, langsung hapus
+    if (savedPin == null || savedPin.isEmpty) {
+      await _hapusAnak(anak['id'] as String);
+      return;
+    }
+
+    if (!mounted) return;
+
+    final pinCtrls = List.generate(4, (_) => TextEditingController());
+    final focusNodes = List.generate(4, (_) => FocusNode());
+    bool pinError = false;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: Text('Masukkan PIN',
+              style: GoogleFonts.quicksand(fontWeight: FontWeight.w700)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Masukkan PIN orang tua untuk konfirmasi penghapusan.',
+                  style: GoogleFonts.quicksand(
+                      fontSize: 13, color: const Color(0xFF888888))),
+              const SizedBox(height: 20),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(4, (i) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: SizedBox(
+                    width: 48, height: 48,
+                    child: TextField(
+                      controller: pinCtrls[i],
+                      focusNode: focusNodes[i],
+                      keyboardType: TextInputType.number,
+                      textAlign: TextAlign.center,
+                      maxLength: 1,
+                      obscureText: true,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      style: GoogleFonts.quicksand(
+                          fontSize: 18, fontWeight: FontWeight.w700),
+                      decoration: InputDecoration(
+                        counterText: '',
+                        filled: true,
+                        fillColor: const Color(0xFFF5F0E8),
+                        contentPadding: EdgeInsets.zero,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(
+                            color: pinError ? Colors.red : const Color(0xFFDDDDDD),
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(
+                            color: pinError ? Colors.red : const Color(0xFFDDDDDD),
+                          ),
+                        ),
+                        focusedBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide(
+                            color: pinError ? Colors.red : const Color(0xFFD94040),
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                      onChanged: (val) {
+                        if (val.length == 1 && i < 3) {
+                          focusNodes[i + 1].requestFocus();
+                        }
+                        setDialog(() => pinError = false);
+                      },
+                    ),
+                  ),
+                )),
+              ),
+              if (pinError) ...[
+                const SizedBox(height: 8),
+                Text('PIN salah, coba lagi',
+                    style: GoogleFonts.quicksand(
+                        fontSize: 12,
+                        color: Colors.red,
+                        fontWeight: FontWeight.w600)),
+              ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('Batal',
+                  style: GoogleFonts.quicksand(
+                      color: const Color(0xFF888888),
+                      fontWeight: FontWeight.w600)),
+            ),
+            TextButton(
+              onPressed: () async {
+                final inputPin = pinCtrls.map((c) => c.text).join();
+                if (inputPin.length < 4) return;
+                if (inputPin == savedPin) {
+                  Navigator.pop(ctx);
+                  await _hapusAnak(anak['id'] as String);
+                } else {
+                  for (final c in pinCtrls) c.clear();
+                  focusNodes[0].requestFocus();
+                  setDialog(() => pinError = true);
+                }
+              },
+              child: Text('Konfirmasi',
+                  style: GoogleFonts.quicksand(
+                      color: const Color(0xFFD94040),
+                      fontWeight: FontWeight.w700)),
+            ),
+          ],
+        ),
       ),
     );
   }

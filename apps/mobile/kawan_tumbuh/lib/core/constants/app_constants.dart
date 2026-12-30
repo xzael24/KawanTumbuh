@@ -32,6 +32,7 @@ class AppConstants {
   static const String routeKuesioner                   = '/kuesioner';
   static const String routeHasilKuesioner              = '/hasil-kuesioner';
   static const String routeProfil                      = '/profil';
+  static const String routeDetailProfilOrtu            = '/detail-profil-ortu';
   static const String routeNotifikasi                  = '/notifikasi';
   static const String routeLaporan                     = '/laporan';
   static const String routeChatbot                     = '/chatbot';
