@@ -37,8 +37,8 @@ services:
       api:
         condition: service_started
     ports:
-      - "80:80"
-      - "443:443"
+      - "${HTTP_BIND:-127.0.0.1}:80:80"
+      - "${HTTP_BIND:-127.0.0.1}:443:443"
     volumes:
       - ./nginx/conf.d/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./nginx/proxy_params.conf:/etc/nginx/proxy_params.conf:ro
@@ -56,6 +56,24 @@ services:
       retries: 3
 
   # -------------------------------------------------------------------------
+  # Cloudflare Tunnel, hanya di server: docker compose --profile tunnel up -d
+  # Public hostname di dashboard Cloudflare diarahkan ke http://nginx:80
+  # -------------------------------------------------------------------------
+  cloudflared:
+    <<: *default-restart
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    container_name: kawantumbuh-cloudflared
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+    depends_on:
+      nginx:
+        condition: service_started
+    networks:
+      - edge
+
+  # -------------------------------------------------------------------------
   # Backend NestJS (modular monolith)
   # -------------------------------------------------------------------------
   api:
@@ -69,30 +87,40 @@ services:
       db:
         condition: service_healthy
       ai-dysgraphia:
-        condition: service_healthy
+        condition: service_started
       ai-dyslexia:
-        condition: service_healthy
+        condition: service_started
       ai-dyscalculia:
-        condition: service_healthy
+        condition: service_started
       ai-chatbot:
-        condition: service_healthy
+        condition: service_started
     environment:
       TZ: ${TZ:-Asia/Jakarta}
-      NODE_ENV: ${NODE_ENV:-development}
+      NODE_ENV: ${NODE_ENV:-production}
       PORT: "3000"
-      # CATATAN: ganti NODE_ENV ke production setelah migrasi TypeORM tersedia.
       DATABASE_URL: ${DATABASE_URL:-postgres://${POSTGRES_USER:-kawantumbuh}:${POSTGRES_PASSWORD:-kawantumbuh}@db:5432/${POSTGRES_DB:-kawantumbuh}}
-      JWT_SECRET: ${JWT_SECRET:-kawantumbuh-dev-secret-change-me}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET wajib diisi di infra/.env}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
       CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_SERVER_CLIENT_ID: ${GOOGLE_SERVER_CLIENT_ID:-}
+      FACEBOOK_APP_ID: ${FACEBOOK_APP_ID:-}
+      FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
+      FACEBOOK_REDIRECT_URI: ${FACEBOOK_REDIRECT_URI:-http://localhost:8080/auth/facebook/callback}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-no-reply@kawantumbuh.id}
       AI_DYSGRAPHIA_URL: http://ai-dysgraphia:8002
-      AI_DYSLEXIA_URL: http://ai-dyslexia:8003
+      AI_DYSLEXIA_URL: http://ai-dyslexia:8006
       AI_DYSCALCULIA_URL: http://ai-dyscalculia:8004
       AI_CHATBOT_URL: http://ai-chatbot:8007
       AI_SENTIMENT_URL: ${AI_SENTIMENT_URL:-}
       AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-60000}
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
       STORAGE_DIR: /data/media
+      TREATMENT_DAILY_LOCK: ${TREATMENT_DAILY_LOCK:-true}
       STORAGE_MAX_UPLOAD_MB: ${STORAGE_MAX_UPLOAD_MB:-12}
       MINIO_ENDPOINT: ${MINIO_ENDPOINT:-}
       MINIO_BUCKET: ${MINIO_BUCKET:-kawantumbuh}
@@ -124,7 +152,7 @@ services:
       TZ: ${TZ:-Asia/Jakarta}
       POSTGRES_DB: ${POSTGRES_DB:-kawantumbuh}
       POSTGRES_USER: ${POSTGRES_USER:-kawantumbuh}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kawantumbuh}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD wajib diisi di infra/.env}
       PGDATA: /var/lib/postgresql/data/pgdata
     volumes:
       - pg_data:/var/lib/postgresql/data
@@ -177,12 +205,18 @@ services:
     build:
       context: ../services/ai/dyslexia
       dockerfile: Dockerfile
+      args:
+        WHISPER_MODEL: ${WHISPER_MODEL:-small}
     image: kawantumbuh/ai-dyslexia:local
     container_name: kawantumbuh-ai-dyslexia
     environment:
       TZ: ${TZ:-Asia/Jakarta}
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      WHISPER_COMPUTE: ${WHISPER_COMPUTE:-int8}
+      WHISPER_THREADS: ${WHISPER_THREADS:-0}
+    mem_limit: 2g
     expose:
-      - "8003"
+      - "8006"
     networks:
       - backend
     healthcheck:
@@ -191,11 +225,11 @@ services:
           "CMD",
           "python",
           "-c",
-          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=3)",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8006/health', timeout=3)",
         ]
       interval: 30s
       timeout: 5s
-      start_period: 40s
+      start_period: 120s
       retries: 5
 
   # -------------------------------------------------------------------------

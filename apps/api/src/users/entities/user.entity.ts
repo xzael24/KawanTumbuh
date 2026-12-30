@@ -2,6 +2,8 @@ import {
   Column,
   CreateDateColumn,
   Entity,
+  JoinColumn,
+  ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
@@ -18,20 +20,30 @@ export class User {
   @Column({ type: 'varchar', length: 50, unique: true })
   username: string;
 
-  @Column({ type: 'varchar', length: 50, unique: true })
+  @Column({ type: 'varchar', length: 255, unique: true })
   email: string;
 
   // Menyimpan hash scrypt (bukan password asli), butuh panjang > 100 karakter.
   @Column({ type: 'varchar', length: 255 })
   password: string;
 
-  @Column({ name: 'terms_accepted_at', type: 'timestamp' })
+  @Column({ name: 'terms_accepted_at', type: 'timestamptz' })
   terms_accepted_at: Date;
 
-  @CreateDateColumn({ name: 'created_at' })
+  @Column({ name: 'email_verified_at', type: 'timestamptz', nullable: true })
+  emailVerifiedAt: Date | null;
+
+  @Column({ name: 'active_child_id', type: 'uuid', nullable: true })
+  activeChildId: string | null;
+
+  @ManyToOne(() => Child, { onDelete: 'SET NULL' })
+  @JoinColumn({ name: 'active_child_id' })
+  activeChild: Child | null;
+
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   created_at: Date;
 
-  @UpdateDateColumn({ name: 'updated_at' })
+  @UpdateDateColumn({ name: 'updated_at', type: 'timestamptz' })
   updated_at: Date;
 
   @OneToMany(() => Child, (child) => child.user)

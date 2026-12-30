@@ -7,6 +7,7 @@ import {
   HttpCode,
   HttpStatus,
   Param,
+  ParseUUIDPipe,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -17,6 +18,7 @@ import { LoginDto } from './dto/login.dto.js';
 import { VerifyOtpDto } from './dto/verify-otp.dto.js';
 import { LogoutDto } from './dto/logout.dto.js';
 import { RefreshTokenDto } from './dto/refresh-token.dto.js';
+import { SendOtpDto } from './dto/send-otp.dto.js';
 import { ResetPasswordDto } from './dto/reset-password.dto.js';
 import { SocialLoginDto } from './dto/social-login.dto.js';
 import { VerifyResetCodeDto } from './dto/verify-reset-code.dto.js';
@@ -78,7 +80,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   revokeSession(
     @CurrentUser('sub') userId: string,
-    @Param('id') sessionId: string,
+    @Param('id', ParseUUIDPipe) sessionId: string,
   ) {
     return this.authService.revokeSession(userId, sessionId);
   }
@@ -103,7 +105,7 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   async unlinkSocialAccount(
     @CurrentUser('sub') userId: string,
-    @Param('id') accountId: string,
+    @Param('id', ParseUUIDPipe) accountId: string,
   ): Promise<void> {
     await this.authService.unlinkSocialAccount(userId, accountId);
   }
@@ -128,7 +130,7 @@ export class AuthController {
 
   @Post('send-otp')
   @HttpCode(HttpStatus.OK)
-  async sendOtp(@Body() dto: { email: string }) {
+  async sendOtp(@Body() dto: SendOtpDto) {
     return this.authService.sendOtp(dto);
   }
 

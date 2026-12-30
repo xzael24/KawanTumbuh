@@ -13,7 +13,9 @@ export class EmailService {
 
     // shortcut: no SMTP configured → just log (dev/testing only)
     if (!host || !user || !pass) {
-      this.logger.warn('SMTP not configured — email send skipped.');
+      if (process.env.NODE_ENV === 'production') {
+        throw new Error('SMTP belum dikonfigurasi');
+      }
       return null;
     }
 
@@ -28,7 +30,7 @@ export class EmailService {
   async sendOtpEmail(email: string, code: string): Promise<boolean> {
     const transporter = this.transporter;
     if (!transporter) {
-      this.logger.warn(`[DEV] OTP for ${email}: ${code}`);
+      this.logger.warn(`[DEV] SMTP belum diatur. Kode OTP: ${code}`);
       return true;
     }
 
@@ -52,7 +54,7 @@ export class EmailService {
       });
       return true;
     } catch (e) {
-      this.logger.error(`Failed to send OTP email to ${email}: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.error(`Gagal mengirim email OTP: ${e instanceof Error ? e.message : String(e)}`);
       throw e;
     }
   }
@@ -60,7 +62,7 @@ export class EmailService {
   async sendResetPasswordEmail(email: string, code: string): Promise<boolean> {
     const transporter = this.transporter;
     if (!transporter) {
-      this.logger.warn(`[DEV] Reset password code for ${email}: ${code}`);
+      this.logger.warn(`[DEV] SMTP belum diatur. Kode reset password: ${code}`);
       return true;
     }
 
@@ -87,7 +89,7 @@ export class EmailService {
       });
       return true;
     } catch (e) {
-      this.logger.error(`Failed to send reset email to ${email}: ${e instanceof Error ? e.message : String(e)}`);
+      this.logger.error(`Gagal mengirim email reset: ${e instanceof Error ? e.message : String(e)}`);
       throw e;
     }
   }

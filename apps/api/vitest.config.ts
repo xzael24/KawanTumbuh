@@ -9,5 +9,7 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
+    // Uji database berbagi satu database uji, jadi file dijalankan bergantian.
+    fileParallelism: false,
   },
 });

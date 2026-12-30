@@ -23,7 +23,9 @@ RUN npm ci --omit=dev && npm cache clean --force
 
 COPY --from=build /app/dist ./dist
 
-RUN addgroup -S app && adduser -S app -G app && chown -R app:app /app
+# Folder media harus milik user app sebelum volume dipasang, supaya foto bisa disimpan.
+RUN addgroup -S app && adduser -S app -G app \
+    && mkdir -p /data/media && chown -R app:app /app /data/media
 USER app
 
 EXPOSE 3000

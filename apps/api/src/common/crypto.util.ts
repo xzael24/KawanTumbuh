@@ -34,6 +34,10 @@ export function verifyPassword(password: string, stored: string): boolean {
 /**
  * SHA-256 dipakai untuk menyimpan hash refresh token & kode reset password.
  */
+export function createHashHex(data: Buffer): string {
+  return createHash('sha256').update(data).digest('hex');
+}
+
 export function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
