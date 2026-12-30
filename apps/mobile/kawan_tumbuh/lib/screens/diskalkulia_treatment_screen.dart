@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';\nimport '../widgets/bottom_nav_bar.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/constants/app_assets.dart';
 import '../core/constants/app_colors.dart';
@@ -503,7 +503,7 @@ class _DiskalkuliaTreatmentScreenState
         ),
       ),
 
-      bottomNavigationBar: _BottomNavBar(currentIndex: 1),
+      bottomNavigationBar: AppBottomNavBar(selectedIndex: 1),
       floatingActionButton: const ChatbotButton(),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
@@ -1095,3 +1095,5 @@ class _NavItem {
   final String icon;
   final String label;
 }
+
+

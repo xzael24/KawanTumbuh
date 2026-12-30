@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../models/notification_model.dart';
 import '../helpers/notification_data.dart';
 import '../widgets/chatbot_overlay.dart';
+import '../widgets/bottom_nav_bar.dart';
 import '../services/auth_store.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -100,7 +102,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
-      bottomNavigationBar: _buildBottomNavBar(),
+      bottomNavigationBar: AppBottomNavBar(selectedIndex: 0),
       floatingActionButton: const ChatbotButton(),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );

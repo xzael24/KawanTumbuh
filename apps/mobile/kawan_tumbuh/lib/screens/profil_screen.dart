@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';\nimport '../widgets/bottom_nav_bar.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_store.dart';
 import '../core/constants/app_constants.dart';
@@ -74,7 +74,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
           ),
         ),
       ),
-      bottomNavigationBar: _buildBottomNavBar(),
+      bottomNavigationBar: AppBottomNavBar(selectedIndex: 4),
       floatingActionButton: const ChatbotButton(),
       floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
@@ -234,7 +234,115 @@ class _ProfilScreenState extends State<ProfilScreen> {
               ],
             ),
           ),
+          // Tombol Lihat profil orang tua
+          GestureDetector(
+            onTap: () => Navigator.pushNamed(
+                context, AppConstants.routeDetailProfilOrtu),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: const Color(0xFF5F8F8A),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                'Lihat',
+                style: GoogleFonts.quicksand(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  // ── EDIT PROFIL ORANG TUA ─────────────────────────────────────────────
+  void _showEditProfilOrangTuaSheet() {
+    final user = authStore.session?.user;
+    final nameCtrl = TextEditingController(text: user?.username ?? '');
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.only(
+            left: 24,
+            right: 24,
+            top: 24,
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 40, height: 4,
+                decoration: BoxDecoration(
+                    color: const Color(0xFFDDDDDD),
+                    borderRadius: BorderRadius.circular(2)),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text('Edit Profil Orang Tua',
+                style: GoogleFonts.quicksand(
+                    fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 20),
+            Text('Nama',
+                style: GoogleFonts.quicksand(
+                    fontSize: 13, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            TextField(
+              controller: nameCtrl,
+              style: GoogleFonts.quicksand(fontSize: 14),
+              decoration: InputDecoration(
+                hintText: 'Nama lengkap',
+                contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16, vertical: 12),
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: Color(0xFFDDDDDD))),
+                enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(color: Color(0xFFDDDDDD))),
+                focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: const BorderSide(
+                        color: Color(0xFF5F8F8A), width: 1.5)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text('Email tidak dapat diubah',
+                style: GoogleFonts.quicksand(
+                    fontSize: 11, color: const Color(0xFF888888))),
+            const SizedBox(height: 24),
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _showComingSoon('Fitur edit profil orang tua segera hadir!');
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF5F8F8A),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  elevation: 0,
+                ),
+                child: Text('Simpan',
+                    style: GoogleFonts.quicksand(
+                        fontSize: 15, fontWeight: FontWeight.w700)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -866,7 +974,7 @@ class _ProfilScreenState extends State<ProfilScreen> {
   }
 
   // ── BOTTOM NAV BAR ────────────────────────────────────────────────────
-  Widget _buildBottomNavBar() {
+  Widget AppBottomNavBar(selectedIndex: 4) {
     final items = [
       {'icon': 'assets/images/ic_home.png', 'label': 'Home'},
       {'icon': 'assets/images/ic_treatment.png', 'label': 'Treatment'},
@@ -973,3 +1081,5 @@ class _ProfilScreenState extends State<ProfilScreen> {
     }
   }
 }
+
+
