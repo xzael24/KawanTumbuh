@@ -22,11 +22,11 @@ class _PinVerifikasiScreenState extends State<PinVerifikasiScreen> {
       List.generate(4, (_) => TextEditingController());
   final List<FocusNode> _focusNodes = List.generate(4, (_) => FocusNode());
 
-  String? _savedPin;
+  String? _childId;
   bool _loading = true;
   bool _error = false;
   bool _noPin = false;
-  bool _isGoogleUser = false; // deteksi tipe login
+  bool _isGoogleUser = false;
 
   String get _inputPin => _controllers.map((c) => c.text).join();
   bool get _complete => _inputPin.length == 4;
@@ -40,17 +40,16 @@ class _PinVerifikasiScreenState extends State<PinVerifikasiScreen> {
   Future<void> _fetchPin() async {
     try {
       final children = await authStore.getChildren();
-      // Cek apakah user punya social login (Google)
       final socials = await AuthService().getSocialAccounts();
       final isGoogle = socials.any((s) =>
           (s['provider'] as String?)?.toLowerCase() == 'google');
       if (mounted) {
-        final pin = children.isNotEmpty
-            ? children.first['parentPin'] as String?
-            : null;
+        final child = children.isNotEmpty ? children.first : null;
+        final hasPin = child != null &&
+            (child['hasPin'] == true || child['parentPin'] != null);
         setState(() {
-          _savedPin = pin;
-          _noPin = pin == null || pin.isEmpty;
+          _childId = child?['id'] as String?;
+          _noPin = !hasPin;
           _isGoogleUser = isGoogle;
           _loading = false;
         });
@@ -88,9 +87,14 @@ class _PinVerifikasiScreenState extends State<PinVerifikasiScreen> {
     }
   }
 
-  void _verifikasi() {
-    if (_inputPin == _savedPin) {
-      Navigator.of(context).pushReplacementNamed('/laporan-screen');
+  Future<void> _verifikasi() async {
+    if (_childId == null) return;
+    final ok = await authStore.verifyPin(
+      childId: _childId!,
+      pin: _inputPin,
+    );
+    if (ok) {
+      if (mounted) Navigator.of(context).pushReplacementNamed('/laporan-screen');
     } else {
       for (final c in _controllers) c.clear();
       _focusNodes[0].requestFocus();
@@ -445,7 +449,6 @@ class _PinVerifikasiScreenState extends State<PinVerifikasiScreen> {
               ),
             ),
 
-            // ── Tombol Lihat Evaluasi ───────────────────────────
             Padding(
               padding: EdgeInsets.fromLTRB(r.w(24), 0, r.w(24), r.h(32)),
               child: PrimaryButton(

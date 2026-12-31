@@ -1,6 +1,7 @@
 // Halaman Terapi Disleksia — menggunakan data & komponen yang sama
 // dengan diskalkulia_treatment_screen.dart, hanya default gejala berbeda.
-import 'package:flutter/material.dart';\nimport '../widgets/bottom_nav_bar.dart';
+import 'package:flutter/material.dart';
+import '../widgets/bottom_nav_bar.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../core/constants/app_assets.dart';
 import '../core/constants/app_colors.dart';

@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'dart:convert';
-import 'package:flutter/material.dart';\nimport '../widgets/bottom_nav_bar.dart';
+import 'package:flutter/material.dart';
+import '../widgets/bottom_nav_bar.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_store.dart';
 import '../core/constants/app_constants.dart';
@@ -379,7 +380,10 @@ class _ProfilScreenState extends State<ProfilScreen> {
     final gender = anak['gender'] as String? ?? '-';
     final isMale = gender == 'male';
     final genderLabel = isMale ? 'Laki-laki' : 'Perempuan';
-    final photo = anak['photo'] as String?;
+    final avatarKey = anak['avatarKey'] as String?;
+    final photo = avatarKey != null
+        ? 'assets/images/$avatarKey.png'
+        : null;
     final dobStr = anak['dateOfBirth'] as String?;
     String umurLabel = '';
     if (dobStr != null) {
@@ -972,114 +976,4 @@ class _ProfilScreenState extends State<ProfilScreen> {
       ),
     );
   }
-
-  // ── BOTTOM NAV BAR ────────────────────────────────────────────────────
-  Widget AppBottomNavBar(selectedIndex: 4) {
-    final items = [
-      {'icon': 'assets/images/ic_home.png', 'label': 'Home'},
-      {'icon': 'assets/images/ic_treatment.png', 'label': 'Treatment'},
-      {'icon': 'assets/images/ic_artikel.png', 'label': 'Artikel'},
-      {'icon': 'assets/images/ic_profile.png', 'label': 'Profil'},
-    ];
-
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, -3),
-          ),
-        ],
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: List.generate(items.length, (index) {
-              final isSelected = _selectedIndex == index;
-              return GestureDetector(
-                onTap: () {
-                  if (index == 0) {
-                    Navigator.pushNamedAndRemoveUntil(
-                      context,
-                      '/home',
-                      (route) => false,
-                    );
-                  } else if (index == 1) {
-                    Navigator.pushNamed(context, '/treatment');
-                  } else if (index == 2) {
-                    Navigator.pushNamed(context, '/artikel');
-                  }
-                  // index == 3 sudah di halaman ini
-                },
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Image.asset(
-                        items[index]['icon']!,
-                        width: 24,
-                        height: 24,
-                        color: isSelected
-                            ? const Color(0xFFF88D95)
-                            : const Color(0xFFAAAAAA),
-                        errorBuilder: (context, error, stackTrace) => Icon(
-                          _fallbackIcon(index),
-                          size: 24,
-                          color: isSelected
-                              ? const Color(0xFFF88D95)
-                              : const Color(0xFFAAAAAA),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        items[index]['label']!,
-                        style: GoogleFonts.quicksand(
-                          fontSize: 11,
-                          fontWeight:
-                              isSelected ? FontWeight.w700 : FontWeight.w500,
-                          color: isSelected
-                              ? const Color(0xFFF88D95)
-                              : const Color(0xFFAAAAAA),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }),
-          ),
-        ),
-      ),
-    );
-  }
-
-  IconData _fallbackIcon(int index) {
-    switch (index) {
-      case 0:
-        return Icons.home_rounded;
-      case 1:
-        return Icons.medical_services_rounded;
-      case 2:
-        return Icons.article_rounded;
-      case 3:
-        return Icons.person_rounded;
-      default:
-        return Icons.circle;
-    }
-  }
 }
-
-

@@ -88,25 +88,18 @@ class AuthService {
     return await _post('/auth/send-otp', {'email': email});
   }
 
-  /// Kirim OTP reset password ke email
   Future<void> forgotPassword({required String email}) async {
     await _post('/auth/forgot-password', {'email': email});
   }
 
-  /// Verifikasi kode reset — backend langsung minta email + code + newPassword sekaligus
-  /// Kita simpan email & code dulu, kirim bareng newPassword di resetPassword()
   Future<void> verifyForgotOtp({required String email, required String code}) async {
-    // Hanya validasi format — backend verify dilakukan saat reset-password
-    // Cek apakah kode valid dengan hit verify-reset-code
     final body = await _post('/auth/verify-reset-code', {'email': email, 'code': code});
     if (body['valid'] == false) {
       throw AuthException(body['message'] as String? ?? 'Kode OTP salah');
     }
   }
 
-  /// Reset password — backend butuh email + code + newPassword sekaligus
   Future<void> resetPassword({required String resetToken, required String newPassword}) async {
-    // resetToken format: "email::code" — kita encode saat verifyForgotOtp
     final parts = resetToken.split('::');
     if (parts.length != 2) throw const AuthException('Token tidak valid');
     await _post('/auth/reset-password', {
@@ -131,21 +124,106 @@ class AuthService {
     return AuthUser.fromJson(body);
   }
 
+  // ── Children ───────────────────────────────────────────────────────
+
+  /// Fix panduan Muzaqi #1: baca items dari { items, total }
+  Future<List<Map<String, dynamic>>> getChildren() async {
+    try {
+      final access = await _storage.readAccess();
+      final res = await _client
+          .get(_uri('/children'), headers: {
+            'Content-Type': 'application/json',
+            if (access != null) 'Authorization': 'Bearer $access',
+          })
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        return (decoded['items'] as List).cast<Map<String, dynamic>>();
+      }
+      return [];
+    } catch (_) {
+      return [];
+    }
+  }
+
+  /// Fix panduan Muzaqi #1: baca total dari { items, total }
+  Future<bool> hasChildren() async {
+    try {
+      final access = await _storage.readAccess();
+      final res = await _client
+          .get(_uri('/children'), headers: {
+            'Content-Type': 'application/json',
+            if (access != null) 'Authorization': 'Bearer $access',
+          })
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode == 200) {
+        final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+        return ((decoded['total'] as int?) ?? 0) > 0;
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Fix panduan Muzaqi #2: tanggal YYYY-MM-DD, #3: avatarKey
+  Future<void> createChild({
+    required String name,
+    required String gender,
+    required DateTime dateOfBirth,
+    String? avatarKey,
+    String? parentPin,
+  }) async {
+    await _authedRequest('POST', '/children', body: {
+      'name': name,
+      'gender': gender,
+      'dateOfBirth': dateOfBirth.toIso8601String().substring(0, 10),
+      'avatarKey': avatarKey ?? (gender == 'male' ? 'avatar_boy' : 'avatar_girl'),
+      if (parentPin != null) 'parentPin': parentPin,
+    });
+  }
+
+  /// Fix panduan Muzaqi #2: tanggal YYYY-MM-DD, #3: avatarKey
   Future<void> updateChild({
     required String childId,
     String? name,
     String? gender,
     DateTime? dateOfBirth,
-    String? photoPath,
-    String? parentPin,
+    String? avatarKey,
   }) async {
     final body = <String, dynamic>{};
     if (name != null) body['name'] = name;
     if (gender != null) body['gender'] = gender;
-    if (dateOfBirth != null) body['dateOfBirth'] = dateOfBirth.toIso8601String();
-    if (photoPath != null) body['photo'] = photoPath;
-    if (parentPin != null) body['parentPin'] = parentPin;
+    if (dateOfBirth != null) {
+      body['dateOfBirth'] = dateOfBirth.toIso8601String().substring(0, 10);
+    }
+    if (avatarKey != null) body['avatarKey'] = avatarKey;
     await _authedRequest('PATCH', '/children/$childId', body: body);
+  }
+
+  /// Fix panduan Muzaqi #4: POST /children/:id/pin/verify
+  Future<bool> verifyPin({
+    required String childId,
+    required String pin,
+  }) async {
+    try {
+      await _authedRequest('POST', '/children/$childId/pin/verify',
+          body: {'pin': pin});
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Fix panduan Muzaqi #5: PUT /children/:id/pin
+  Future<void> setPin({
+    required String childId,
+    required String newPin,
+    String? currentPin,
+  }) async {
+    final body = <String, dynamic>{'newPin': newPin};
+    if (currentPin != null) body['currentPin'] = currentPin;
+    await _authedRequest('PUT', '/children/$childId/pin', body: body);
   }
 
   Future<void> deleteChild({required String childId}) async {
@@ -156,11 +234,10 @@ class AuthService {
     try {
       final access = await _storage.readAccess();
       final res = await _client
-          .get(_uri('/auth/social'),
-              headers: {
-                'Content-Type': 'application/json',
-                if (access != null) 'Authorization': 'Bearer $access',
-              })
+          .get(_uri('/auth/social'), headers: {
+            'Content-Type': 'application/json',
+            if (access != null) 'Authorization': 'Bearer $access',
+          })
           .timeout(const Duration(seconds: 10));
       if (res.statusCode == 200) {
         final decoded = jsonDecode(res.body);
@@ -174,76 +251,13 @@ class AuthService {
     }
   }
 
-  Future<void> createChild({
-    required String name,
-    required String gender,
-    required DateTime dateOfBirth,
-    String? photoPath,
-    String? parentPin,
-  }) async {
-    await _authedRequest('POST', '/children', body: {
-      'name': name,
-      'gender': gender,
-      'dateOfBirth': dateOfBirth.toIso8601String(),
-      'photo': photoPath,
-      if (parentPin != null) 'parentPin': parentPin,
-    });
-  }
-
-  Future<List<Map<String, dynamic>>> getChildren() async {
-    try {
-      final access = await _storage.readAccess();
-      final headers = {
-        'Content-Type': 'application/json',
-        if (access != null) 'Authorization': 'Bearer $access',
-      };
-      final res = await _client
-          .get(_uri('/children'), headers: headers)
-          .timeout(const Duration(seconds: 15));
-      if (res.statusCode == 200) {
-        final decoded = jsonDecode(res.body);
-        if (decoded is List) {
-          return decoded.map((e) => e as Map<String, dynamic>).toList();
-        }
-      }
-      return [];
-    } catch (_) {
-      return [];
-    }
-  }
-
-  Future<bool> hasChildren() async {
-    try {
-      final access = await _storage.readAccess();
-      final headers = {
-        'Content-Type': 'application/json',
-        if (access != null) 'Authorization': 'Bearer $access',
-      };
-      final res = await _client
-          .get(_uri('/children'), headers: headers)
-          .timeout(const Duration(seconds: 15));
-      if (res.statusCode == 200) {
-        final decoded = jsonDecode(res.body);
-        if (decoded is List) return decoded.isNotEmpty;
-        if (decoded is Map && decoded['data'] is List) {
-          return (decoded['data'] as List).isNotEmpty;
-        }
-      }
-      return false;
-    } catch (_) {
-      return false;
-    }
-  }
-
   Future<void> logout() async {
     final refreshToken = await _storage.readRefresh();
     try {
       if (refreshToken != null) {
         await _post('/auth/logout', {'refreshToken': refreshToken});
       }
-    } catch (_) {
-      // best-effort: tetap hapus token lokal
-    }
+    } catch (_) {}
     await _storage.clear();
   }
 
@@ -268,14 +282,15 @@ class AuthService {
     throw AuthException(_messageFrom(res));
   }
 
-  /// Request ber-token; jika 401 -> refresh sekali -> ulangi sekali.
-  Future<Map<String, dynamic>> _authedRequest(String method, String path, {Map<String, dynamic>? body}) async {
+  Future<Map<String, dynamic>> _authedRequest(String method, String path,
+      {Map<String, dynamic>? body}) async {
     final first = await _sendAuthed(method, path, body: body);
     if (first.statusCode != 401) {
-      if (first.statusCode >= 200 && first.statusCode < 300) return _decode(first.body);
+      if (first.statusCode >= 200 && first.statusCode < 300) {
+        return _decode(first.body);
+      }
       throw AuthException(_messageFrom(first));
     }
-    // 401 -> coba refresh sekali
     try {
       await refresh();
     } catch (_) {
@@ -287,15 +302,15 @@ class AuthService {
     throw AuthException(_messageFrom(retry));
   }
 
-  Future<http.Response> _sendAuthed(String method, String path, {Map<String, dynamic>? body}) async {
+  Future<http.Response> _sendAuthed(String method, String path,
+      {Map<String, dynamic>? body}) async {
     final access = await _storage.readAccess();
     final headers = {
       'Content-Type': 'application/json',
       if (access != null) 'Authorization': 'Bearer $access',
     };
     try {
-      final req = http.Request(method, _uri(path))
-        ..headers.addAll(headers);
+      final req = http.Request(method, _uri(path))..headers.addAll(headers);
       if (body != null) req.body = jsonEncode(body);
       final streamed = await _client.send(req).timeout(const Duration(seconds: 15));
       return await http.Response.fromStream(streamed);

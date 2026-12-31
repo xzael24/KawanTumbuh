@@ -135,17 +135,16 @@ class _DaftarProfilAnakScreenState extends State<DaftarProfilAnakScreen> {
     );
   }
 
-  // ── Verifikasi PIN sebelum hapus ──────────────────────────────────────
   void _verifikasiPinHapus(Map<String, dynamic> anak) async {
-    // Ambil PIN tersimpan
+    final childId = anak['id'] as String;
+    // Cek apakah anak punya PIN
     final children = await authStore.getChildren();
-    final savedPin = children.isNotEmpty
-        ? children.first['parentPin'] as String?
-        : null;
+    final child = children.firstWhere((c) => c['id'] == childId,
+        orElse: () => anak);
+    final hasPin = child['hasPin'] == true || child['parentPin'] != null;
 
-    // Kalau belum ada PIN, langsung hapus
-    if (savedPin == null || savedPin.isEmpty) {
-      await _hapusAnak(anak['id'] as String);
+    if (!hasPin) {
+      await _hapusAnak(childId);
       return;
     }
 
@@ -243,9 +242,14 @@ class _DaftarProfilAnakScreenState extends State<DaftarProfilAnakScreen> {
               onPressed: () async {
                 final inputPin = pinCtrls.map((c) => c.text).join();
                 if (inputPin.length < 4) return;
-                if (inputPin == savedPin) {
+                // Verifikasi PIN lewat API
+                final ok = await authStore.verifyPin(
+                  childId: childId,
+                  pin: inputPin,
+                );
+                if (ok) {
                   Navigator.pop(ctx);
-                  await _hapusAnak(anak['id'] as String);
+                  await _hapusAnak(childId);
                 } else {
                   for (final c in pinCtrls) c.clear();
                   focusNodes[0].requestFocus();

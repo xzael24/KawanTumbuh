@@ -468,9 +468,9 @@ class _PengaturanScreenState extends State<PengaturanScreen> {
                   final children = await authStore.getChildren();
                   if (children.isNotEmpty) {
                     final childId = children.first['id'] as String;
-                    await authStore.updateChild(
+                    await authStore.setPin(
                       childId: childId,
-                      parentPin: pin,
+                      newPin: pin,
                     );
                     if (mounted) {
                       ScaffoldMessenger.of(context).showSnackBar(SnackBar(

@@ -145,14 +145,40 @@ class AuthStore extends ChangeNotifier {
     String? photoPath,
     String? parentPin,
   }) async {
+    // Konversi path foto ke avatarKey
+    String? avatarKey;
+    if (photoPath != null) {
+      if (photoPath.contains('avatar_boy')) {
+        avatarKey = 'avatar_boy';
+      } else if (photoPath.contains('avatar_girl')) {
+        avatarKey = 'avatar_girl';
+      } else {
+        avatarKey = (gender ?? 'female') == 'male' ? 'avatar_boy' : 'avatar_girl';
+      }
+    }
     await _service.updateChild(
       childId: childId,
       name: name,
       gender: gender,
       dateOfBirth: dateOfBirth,
-      photoPath: photoPath,
-      parentPin: parentPin,
+      avatarKey: avatarKey,
     );
+  }
+
+  Future<bool> verifyPin({
+    required String childId,
+    required String pin,
+  }) async {
+    return await _service.verifyPin(childId: childId, pin: pin);
+  }
+
+  Future<void> setPin({
+    required String childId,
+    required String newPin,
+    String? currentPin,
+  }) async {
+    await _service.setPin(
+        childId: childId, newPin: newPin, currentPin: currentPin);
   }
 
   Future<void> deleteChild({required String childId}) async {
@@ -170,11 +196,22 @@ class AuthStore extends ChangeNotifier {
     String? photoPath,
     String? parentPin,
   }) async {
+    // Konversi path foto ke avatarKey sesuai kontrak API
+    String? avatarKey;
+    if (photoPath != null) {
+      if (photoPath.contains('avatar_boy')) {
+        avatarKey = 'avatar_boy';
+      } else if (photoPath.contains('avatar_girl')) {
+        avatarKey = 'avatar_girl';
+      } else {
+        avatarKey = gender == 'male' ? 'avatar_boy' : 'avatar_girl';
+      }
+    }
     await _service.createChild(
       name: name,
       gender: gender,
       dateOfBirth: dateOfBirth,
-      photoPath: photoPath,
+      avatarKey: avatarKey,
       parentPin: parentPin,
     );
     // Setelah buat anak baru, jadikan anak terakhir sebagai aktif

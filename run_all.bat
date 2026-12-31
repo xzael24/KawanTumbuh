@@ -22,8 +22,8 @@ echo [3] Menjalankan AI Dysgraphia (port 8002)...
 start "AI Dysgraphia" cmd /k "cd /d "D:\semester 5\mobile programing\KawanTumbuh\services\ai\dysgraphia" && "D:\semester 5\mobile programing\KawanTumbuh\.venv\Scripts\python.exe" -m uvicorn main:app --host 0.0.0.0 --port 8002"
 
 echo.
-echo [4] Menjalankan AI Chatbot (port 8003)...
-start "AI Chatbot" cmd /k "cd /d "D:\semester 5\mobile programing\KawanTumbuh\services\ai\chatbot" && run_chatbot.bat"
+echo [4] Menjalankan AI Chatbot (port 8007)...
+start "AI Chatbot" cmd /k "cd /d "D:\semester 5\mobile programing\KawanTumbuh\services\ai\chatbot" && "D:\semester 5\mobile programing\KawanTumbuh\.venv\Scripts\python.exe" -m uvicorn app:app --host 0.0.0.0 --port 8007"
 
 echo.
 echo [5] Menunggu semua service siap (15 detik)...
@@ -46,7 +46,7 @@ echo.
 echo [6] Memasang adb reverse...
 adb reverse tcp:3000 tcp:3000
 adb reverse tcp:8002 tcp:8002
-adb reverse tcp:8003 tcp:8003
+adb reverse tcp:8007 tcp:8007
 echo adb reverse terpasang!
 
 echo.

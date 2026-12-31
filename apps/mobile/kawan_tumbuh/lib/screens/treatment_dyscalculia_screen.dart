@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';\nimport '../widgets/bottom_nav_bar.dart';
+import 'package:flutter/material.dart';
+import '../widgets/bottom_nav_bar.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../widgets/chatbot_overlay.dart';
 
