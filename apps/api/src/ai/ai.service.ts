@@ -15,7 +15,7 @@ export class AiService {
   async analyzeDysgraphia(file: UploadedBinary, mode?: string): Promise<unknown> {
     assertJpegOrPng(file.buffer);
     const form = new FormData();
-    form.append('image', new Blob([new Uint8Array(file.buffer)]), 'image.jpg');
+    form.append('image', new Blob([new Uint8Array(file.buffer)], { type: 'image/jpeg' }), 'image.jpg');
     if (mode) form.append('mode', mode);
     try {
       return (await this.client.post('AI_DYSGRAPHIA_URL', '/analyze/dysgraphia', form)).body;
