@@ -112,10 +112,10 @@ services:
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-no-reply@kawantumbuh.id}
-      AI_DYSGRAPHIA_URL: http://ai-dysgraphia:8002
+      AI_DYSGRAPHIA_URL: ${AI_DYSGRAPHIA_URL:-http://ai-dysgraphia:8002}
       AI_DYSLEXIA_URL: http://ai-dyslexia:8006
       AI_DYSCALCULIA_URL: http://ai-dyscalculia:8004
-      AI_CHATBOT_URL: http://ai-chatbot:8007
+      AI_CHATBOT_URL: ${AI_CHATBOT_URL:-http://ai-chatbot:8007}
       AI_SENTIMENT_URL: ${AI_SENTIMENT_URL:-}
       AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-60000}
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
